@@ -1,0 +1,14 @@
+import { mkdir, copyFile } from 'node:fs/promises';
+
+await mkdir('dist', { recursive: true });
+for (const file of ['index.html', 'styles.css', 'app.js', 'game.js', 'pieces.js', 'engine.js', 'analysis.js', 'engine-source.txt']) {
+  await copyFile(`src/${file}`, `dist/${file}`);
+}
+await copyFile('node_modules/chess.js/dist/esm/chess.js', 'dist/chess.js');
+await copyFile('node_modules/chess.js/LICENSE', 'dist/chess-LICENSE.txt');
+await mkdir('dist/stockfish', { recursive: true });
+for (const extension of ['js', 'wasm']) {
+  const file = `stockfish-19-lite-single.${extension}`;
+  await copyFile(`node_modules/stockfish/bin/${file}`, `dist/stockfish/${file}`);
+}
+await copyFile('node_modules/stockfish/Copying.txt', 'dist/stockfish/COPYING.txt');

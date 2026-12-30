@@ -1,0 +1,14 @@
+Stockfish.js 19.0.2, lite single-threaded WebAssembly engine
+Copyright (C) the Stockfish developers and Stockfish.js contributors.
+Distributed unmodified from the stockfish@19.0.2 npm package.
+
+License: GNU General Public License version 3.
+A copy is available at ./stockfish/COPYING.txt.
+
+Corresponding source and build instructions for this exact release:
+https://github.com/nmrugg/stockfish.js/tree/v19.0.2
+https://github.com/nmrugg/stockfish.js/archive/refs/tags/v19.0.2.tar.gz
+
+The engine is a separate Web Worker, controlled using the UCI protocol.
+This project uses the lite single-threaded build so GitHub Pages does not
+need cross-origin isolation headers or a server-side engine.

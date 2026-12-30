@@ -1,0 +1,116 @@
+export function difficultySettings(level) {
+  if (!Number.isInteger(level) || level < 1 || level > 100) throw new RangeError('Difficulty must be an integer from 1 to 100');
+  return {
+    skill: Math.round((level - 1) * 20 / 99),
+    time: Math.round(100 + (level - 1) * 1400 / 99)
+  };
+}
+
+export function parseInfo(line) {
+  if (!line.startsWith('info ') || /\b(?:upperbound|lowerbound)\b/.test(line)) return null;
+  const score = line.match(/\bscore (cp|mate) (-?\d+)/);
+  const pv = line.match(/\bpv ((?:[a-h][1-8][a-h][1-8][qrbn]?\s*)+)$/);
+  const multipv = line.match(/\bmultipv (\d+)/);
+  if (!score || !pv || (multipv && Number(multipv[1]) !== 1)) return null;
+  return {
+    score: { type: score[1], value: Number(score[2]) },
+    pv: pv[1].trim().split(/\s+/),
+    depth: Number(line.match(/\bdepth (\d+)/)?.[1] || 0)
+  };
+}
+
+export function uciMove(move) {
+  return `${move.from}${move.to}${move.promotion || ''}`;
+}
+
+export function moveFromUci(uci) {
+  if (!/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(uci)) throw new Error(`Invalid engine move: ${uci}`);
+  return { from: uci.slice(0, 2), to: uci.slice(2, 4), ...(uci[4] ? { promotion: uci[4] } : {}) };
+}
+
+export class Engine {
+  constructor(workerFactory = () => new Worker(new URL('./stockfish/stockfish-19-lite-single.js', import.meta.url))) {
+    this.workerFactory = workerFactory;
+    this.worker = null;
+    this.pending = null;
+    this.ready = null;
+    this.busy = false;
+  }
+
+  waitFor(handle, timeout) {
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.pending = null;
+        reject(new Error('Stockfish took too long to respond. Please retry.'));
+      }, timeout);
+      this.pending = {
+        handle,
+        resolve: (value) => { clearTimeout(timer); this.pending = null; resolve(value); },
+        reject: (error) => { clearTimeout(timer); this.pending = null; reject(error); }
+      };
+    });
+  }
+
+  async initialize() {
+    if (this.ready) return this.ready;
+    this.ready = (async () => {
+      this.worker = this.workerFactory();
+      this.worker.onmessage = ({ data }) => {
+        for (const line of String(data).split('\n')) this.pending?.handle(line.trim());
+      };
+      this.worker.onerror = (event) => {
+        event.preventDefault?.();
+        this.pending?.reject(new Error('Stockfish could not load. Check that your browser supports WebAssembly, then retry.'));
+      };
+      const uci = this.waitFor((line) => {
+        if (line === 'uciok') this.pending.resolve();
+      }, 30000);
+      this.worker.postMessage('uci');
+      await uci;
+      this.worker.postMessage('setoption name Hash value 16');
+      const ready = this.waitFor((line) => {
+        if (line === 'readyok') this.pending.resolve();
+      }, 10000);
+      this.worker.postMessage('isready');
+      await ready;
+    })();
+    return this.ready;
+  }
+
+  async search(moves, { skill = 20, time = 300, depth = 18 } = {}) {
+    if (this.busy) throw new Error('An engine search is already running');
+    this.busy = true;
+    try {
+      await this.initialize();
+      this.worker.postMessage(`setoption name Skill Level value ${skill}`);
+      this.worker.postMessage('setoption name UCI_LimitStrength value false');
+      this.worker.postMessage(`position startpos${moves.length ? ` moves ${moves.join(' ')}` : ''}`);
+      let info = null;
+      const result = this.waitFor((line) => {
+        info = parseInfo(line) || info;
+        if (line.startsWith('bestmove ')) {
+          const move = line.split(/\s+/)[1];
+          if (!info || !/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(move)) {
+            this.pending.reject(new Error('Stockfish returned no usable analysis for this position.'));
+          } else {
+            this.pending.resolve({ ...info, move });
+          }
+        }
+      }, time + 15000);
+      this.worker.postMessage(`go movetime ${time} depth ${depth}`);
+      return await result;
+    } catch (error) {
+      this.dispose();
+      throw error;
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  dispose() {
+    this.pending?.reject(new DOMException('Analysis cancelled', 'AbortError'));
+    this.worker?.terminate();
+    this.worker = null;
+    this.ready = null;
+  }
+}
