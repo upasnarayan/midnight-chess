@@ -12,3 +12,17 @@ https://github.com/nmrugg/stockfish.js/archive/refs/tags/v19.0.2.tar.gz
 The engine is a separate Web Worker, controlled using the UCI protocol.
 This project uses the lite single-threaded build so GitHub Pages does not
 need cross-origin isolation headers or a server-side engine.
+
+Lozza 12.0, 256-wide native JavaScript engine
+Distributed unmodified from the upstream v12.0 release:
+https://github.com/op12no2/lozza/releases/tag/v12.0
+https://github.com/op12no2/lozza/releases/download/v12.0/lozza12_256.js
+
+Source for this release:
+https://github.com/op12no2/lozza/tree/v12.0
+License and permission notice: ./lozza/LICENCE
+
+The vendored file uses a .cjs extension for Node's CommonJS mode in tests.
+The build copies its unchanged contents to lozza/lozza12_256.js for a browser
+Web Worker. All search and move-selection logic belongs to the upstream
+engine. This released build has no Temperature option.

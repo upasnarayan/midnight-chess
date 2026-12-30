@@ -12,3 +12,6 @@ for (const extension of ['js', 'wasm']) {
   await copyFile(`node_modules/stockfish/bin/${file}`, `dist/stockfish/${file}`);
 }
 await copyFile('node_modules/stockfish/Copying.txt', 'dist/stockfish/COPYING.txt');
+await mkdir('dist/lozza', { recursive: true });
+await copyFile('vendor/lozza/lozza12_256.cjs', 'dist/lozza/lozza12_256.js');
+await copyFile('vendor/lozza/LICENCE', 'dist/lozza/LICENCE');

@@ -1,5 +1,5 @@
 import { Chess } from './chess.js';
-import { defaultEngineSettings, validateEngineSettings } from './engine.js';
+import { defaultSettingsFor, validateEngineSettings } from './engine.js';
 
 export { Chess };
 
@@ -27,11 +27,12 @@ export function restoreGame(data) {
   if (!data || !['computer', 'local'].includes(data.mode) || !['w', 'b'].includes(data.human) || typeof data.flipped !== 'boolean' || !Array.isArray(data.moves) || data.moves.length > 20000) {
     throw new Error('Invalid saved game');
   }
-  let settings = { ...defaultEngineSettings };
+  const engineType = data.engineType === undefined ? 'stockfish' : data.engineType;
+  let settings = { ...defaultSettingsFor(engineType) };
   if (data.engineSettings !== undefined) {
-    settings = validateEngineSettings(data.engineSettings);
+    settings = validateEngineSettings(data.engineSettings, engineType);
   } else if (data.difficulty !== undefined) {
-    if (!Number.isInteger(data.difficulty) || data.difficulty < 1 || data.difficulty > 100) throw new Error('Invalid legacy difficulty');
+    if (engineType !== 'stockfish' || !Number.isInteger(data.difficulty) || data.difficulty < 1 || data.difficulty > 100) throw new Error('Invalid legacy difficulty');
     settings.skill = Math.round((data.difficulty - 1) * 20 / 99);
     settings.time = Math.round(100 + (data.difficulty - 1) * 1400 / 99);
     settings.limitStrength = false;
@@ -41,7 +42,7 @@ export function restoreGame(data) {
     if (typeof move !== 'string' || move.length > 16) throw new Error('Invalid saved move');
     game.move(move);
   }
-  return { game, mode: data.mode, human: data.human, flipped: data.flipped, engineSettings: settings };
+  return { game, mode: data.mode, human: data.human, flipped: data.flipped, engineType, engineSettings: settings };
 }
 
 export function describeGame(game) {

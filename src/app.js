@@ -1,6 +1,6 @@
 import { Chess, restoreGame, describeGame, latestMoves, animationPieces } from './game.js';
 import { pieceSVG, pieceNames } from './pieces.js';
-import { Engine, defaultEngineSettings, validateEngineSettings, uciMove, moveFromUci } from './engine.js';
+import { Engine, defaultEngineSettings, defaultSettingsFor, engineNames, validateEngineSettings, uciMove, moveFromUci } from './engine.js';
 import { suggestMove, findLastMistake, positionBefore, moveLabel } from './analysis.js';
 
 const $ = (id) => document.getElementById(id);
@@ -8,6 +8,7 @@ const storageKey = 'midnight-chess-v1';
 let game = new Chess();
 let mode = 'computer';
 let human = 'w';
+let engineType = 'stockfish';
 let engineSettings = { ...defaultEngineSettings };
 let flipped = false;
 let selected = null;
@@ -17,7 +18,7 @@ let storageFailed = false;
 let thinking = false;
 let computerFailed = false;
 let computerGeneration = 0;
-let playEngine = new Engine();
+let playEngine;
 let assistance = null;
 let suggestion = null;
 let pendingReset = null;
@@ -35,15 +36,16 @@ function notify(message, kind = 'general') {
 
 try {
   const saved = localStorage.getItem(storageKey);
-  if (saved) ({ game, mode, human, flipped, engineSettings } = restoreGame(JSON.parse(saved)));
+  if (saved) ({ game, mode, human, flipped, engineType, engineSettings } = restoreGame(JSON.parse(saved)));
 } catch (error) {
   console.warn('Unable to restore the saved chess game:', error);
   notify('Your saved game could not be loaded. A fresh board is ready. Playing a move, flipping the board, or starting a new game will replace the old save.');
 }
+playEngine = new Engine(undefined, engineType);
 
 function save() {
   try {
-    localStorage.setItem(storageKey, JSON.stringify({ mode, human, flipped, engineSettings, moves: game.history() }));
+    localStorage.setItem(storageKey, JSON.stringify({ mode, human, flipped, engineType, engineSettings, moves: game.history() }));
   } catch (error) {
     if (!storageFailed) {
       console.warn('Unable to save the chess game:', error);
@@ -210,8 +212,10 @@ function renderPlayers() {
   const latest = latestMoves(history);
   for (const [position, color] of [['top', topColor], ['bottom', topColor === 'w' ? 'b' : 'w']]) {
     const computer = mode === 'computer' && color !== human;
-    $(`${position}-name`).textContent = mode === 'local' ? `${colorName(color)} player` : computer ? 'Midnight computer' : 'You';
-    $(`${position}-detail`).textContent = `${colorName(color)} pieces${computer ? ` · ${engineSettings.limitStrength ? `UCI_Elo ${engineSettings.elo}` : `Skill Level ${engineSettings.skill}`}` : ''}`;
+    $(`${position}-name`).textContent = mode === 'local' ? `${colorName(color)} player` : computer ? `${engineNames[engineType]} computer` : 'You';
+    const strength = engineType === 'lozza' ? `Depth ${engineSettings.depth}`
+      : engineSettings.limitStrength ? `UCI_Elo ${engineSettings.elo}` : `Skill Level ${engineSettings.skill}`;
+    $(`${position}-detail`).textContent = `${colorName(color)} pieces${computer ? ` · ${strength}` : ''}`;
     $(`${position}-tag`).textContent = computer ? 'COMPUTER' : colorName(color).toUpperCase();
     $(`${position}-avatar`).textContent = color === 'w' ? '♙' : '♟';
     const last = $(`${position}-last`);
@@ -231,7 +235,7 @@ function render() {
   const title = thinking ? 'Computer is thinking…' : mode === 'computer' && last && last.color !== human
     ? `${colorName(last.color)} played ${last.san}. ${status.title}` : status.title;
   if ($('status').textContent !== title) $('status').textContent = title;
-  $('status-detail').textContent = thinking ? `Stockfish · ${engineSettings.time} ms per move` : status.detail;
+  $('status-detail').textContent = thinking ? `${engineNames[engineType]} · ${engineSettings.time} ms per move` : status.detail;
   $('turn-piece').textContent = shown.turn() === 'w' ? '♙' : '♟';
   $('turn-dot').hidden = shown.isGameOver();
   $('mode-badge').textContent = mode === 'computer' ? 'VS COMPUTER' : 'LOCAL TWO-PLAYER';
@@ -251,7 +255,7 @@ function cancelComputer() {
   computerTimer = null;
   if (playEngine.busy) {
     playEngine.dispose();
-    playEngine = new Engine();
+    playEngine = new Engine(undefined, engineType);
   }
   thinking = false;
 }
@@ -392,10 +396,15 @@ $('new-game').addEventListener('click', () => {
   $('game-mode').value = mode;
   $('play-color').value = human;
   $('play-color').disabled = mode === 'local';
-  $('engine-skill').value = engineSettings.skill;
-  $('engine-time').value = engineSettings.time;
-  $('engine-limit').checked = engineSettings.limitStrength;
-  $('engine-elo').value = engineSettings.elo;
+  $('opponent-engine').value = engineType;
+  const stockfish = engineType === 'stockfish' ? engineSettings : defaultSettingsFor('stockfish');
+  const lozza = engineType === 'lozza' ? engineSettings : defaultSettingsFor('lozza');
+  $('engine-skill').value = stockfish.skill;
+  $('engine-time').value = stockfish.time;
+  $('engine-limit').checked = stockfish.limitStrength;
+  $('engine-elo').value = stockfish.elo;
+  $('lozza-depth').value = lozza.depth;
+  $('lozza-time').value = lozza.time;
   $('engine-preset').value = 'default';
   $('settings-error').hidden = true;
   updateEngineFields();
@@ -409,26 +418,42 @@ $('game-mode').addEventListener('change', () => {
 function updateEngineFields() {
   const local = $('game-mode').value === 'local';
   const advanced = !local && $('engine-preset').value === 'advanced';
+  const lozza = $('opponent-engine').value === 'lozza';
+  const stockfishAdvanced = advanced && !lozza;
   $('engine-fields').hidden = local;
+  $('opponent-engine').disabled = local;
   $('engine-preset').disabled = local;
-  $('stockfish-options').hidden = !advanced;
+  $('engine-preset').options[1].textContent = `Advanced · ${lozza ? 'Lozza' : 'Stockfish'} options`;
+  $('stockfish-options').hidden = !stockfishAdvanced;
+  $('lozza-options').hidden = !advanced || !lozza;
   $('default-description').hidden = advanced;
-  $('engine-limit').disabled = !advanced;
-  $('engine-time').disabled = !advanced;
-  $('engine-skill').disabled = !advanced || $('engine-limit').checked;
-  $('engine-elo').disabled = !advanced || !$('engine-limit').checked;
+  $('default-description').textContent = lozza
+    ? 'Uses Lozza depth 2 with a 600 ms limit. Experimental, with no calibrated Elo target.'
+    : "Uses Stockfish's lowest supported rating target (1320 Elo). It can still be challenging.";
+  $('engine-limit').disabled = !stockfishAdvanced;
+  $('engine-time').disabled = !stockfishAdvanced;
+  $('engine-skill').disabled = !stockfishAdvanced || $('engine-limit').checked;
+  $('engine-elo').disabled = !stockfishAdvanced || !$('engine-limit').checked;
+  $('lozza-depth').disabled = !advanced || !lozza;
+  $('lozza-time').disabled = !advanced || !lozza;
 }
+$('opponent-engine').addEventListener('change', updateEngineFields);
 $('engine-limit').addEventListener('change', updateEngineFields);
 $('engine-preset').addEventListener('change', updateEngineFields);
 function readEngineSettings() {
   if ($('game-mode').value === 'local') return { ...engineSettings };
-  if ($('engine-preset').value === 'default') return { ...defaultEngineSettings };
+  const type = $('opponent-engine').value;
+  if ($('engine-preset').value === 'default') return { ...defaultSettingsFor(type) };
+  if (type === 'lozza') return validateEngineSettings({
+    depth: Number($('lozza-depth').value), time: Number($('lozza-time').value)
+  }, type);
   const limitStrength = $('engine-limit').checked;
+  const stockfish = engineType === 'stockfish' ? engineSettings : defaultSettingsFor('stockfish');
   return validateEngineSettings({
-    skill: limitStrength ? engineSettings.skill : Number($('engine-skill').value),
+    skill: limitStrength ? stockfish.skill : Number($('engine-skill').value),
     time: Number($('engine-time').value),
     limitStrength,
-    elo: limitStrength ? Number($('engine-elo').value) : engineSettings.elo
+    elo: limitStrength ? Number($('engine-elo').value) : stockfish.elo
   });
 }
 $('new-form').addEventListener('submit', (event) => {
@@ -438,7 +463,8 @@ $('new-form').addEventListener('submit', (event) => {
   } catch (error) {
     event.preventDefault();
     console.error('Invalid game settings:', error);
-    $('settings-error').textContent = 'Use Skill Level 0–20, UCI_Elo 1320–3190, and a search time of 100–5000 ms.';
+    $('settings-error').textContent = $('opponent-engine').value === 'lozza'
+      ? error.message : 'Use Skill Level 0–20, UCI_Elo 1320–3190, and a search time of 100–5000 ms.';
     $('settings-error').hidden = false;
   }
 });
@@ -453,6 +479,9 @@ $('new-dialog').addEventListener('close', () => {
   human = $('play-color').value;
   $('coach-color').value = mode === 'computer' ? human : 'w';
   engineSettings = readEngineSettings();
+  if (mode === 'computer') engineType = $('opponent-engine').value;
+  playEngine.dispose();
+  playEngine = new Engine(undefined, engineType);
   computerFailed = false;
   clearEngineNotice();
   flipped = mode === 'computer' && human === 'b';
@@ -565,7 +594,7 @@ $('reset-dialog').addEventListener('close', () => {
 });
 $('download').addEventListener('click', () => {
   const result = game.isCheckmate() ? (game.turn() === 'w' ? '0-1' : '1-0') : game.isDraw() ? '1/2-1/2' : '*';
-  game.header('Event', 'Midnight Chess', 'Site', 'https://upasnarayan.github.io/midnight-chess/', 'White', mode === 'computer' && human === 'b' ? 'Midnight computer' : 'White player', 'Black', mode === 'computer' && human === 'w' ? 'Midnight computer' : 'Black player', 'Result', result);
+  game.header('Event', 'Midnight Chess', 'Site', 'https://upasnarayan.github.io/midnight-chess/', 'White', mode === 'computer' && human === 'b' ? engineNames[engineType] : 'White player', 'Black', mode === 'computer' && human === 'w' ? engineNames[engineType] : 'Black player', 'Result', result);
   const url = URL.createObjectURL(new Blob([game.pgn()], { type: 'application/x-chess-pgn' }));
   const link = document.createElement('a');
   link.href = url;

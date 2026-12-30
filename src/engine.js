@@ -1,6 +1,22 @@
 export const defaultEngineSettings = Object.freeze({ skill: 0, limitStrength: true, elo: 1320, time: 600 });
+export const defaultLozzaSettings = Object.freeze({ depth: 2, time: 600 });
+export const engineNames = Object.freeze({ stockfish: 'Stockfish', lozza: 'Lozza' });
 
-export function validateEngineSettings(settings) {
+export function defaultSettingsFor(type) {
+  if (type === 'stockfish') return defaultEngineSettings;
+  if (type === 'lozza') return defaultLozzaSettings;
+  throw new RangeError('Unknown chess engine');
+}
+
+export function validateEngineSettings(settings, type = 'stockfish') {
+  if (type === 'lozza') {
+    if (!settings || !Number.isInteger(settings.depth) || settings.depth < 1 || settings.depth > 127 ||
+        !Number.isInteger(settings.time) || settings.time < 100 || settings.time > 5000) {
+      throw new RangeError('Use Lozza depth 1–127 and a search time of 100–5000 ms.');
+    }
+    return { depth: settings.depth, time: settings.time };
+  }
+  if (type !== 'stockfish') throw new RangeError('Unknown chess engine');
   if (!settings || !Number.isInteger(settings.skill) || settings.skill < 0 || settings.skill > 20 ||
       typeof settings.limitStrength !== 'boolean' || !Number.isInteger(settings.elo) || settings.elo < 1320 || settings.elo > 3190 ||
       !Number.isInteger(settings.time) || settings.time < 100 || settings.time > 5000) {
@@ -32,8 +48,12 @@ export function moveFromUci(uci) {
 }
 
 export class Engine {
-  constructor(workerFactory = () => new Worker(new URL('./stockfish/stockfish-19-lite-single.js', import.meta.url))) {
-    this.workerFactory = workerFactory;
+  constructor(workerFactory, type = 'stockfish') {
+    if (!Object.hasOwn(engineNames, type)) throw new RangeError('Unknown chess engine');
+    this.type = type;
+    this.name = engineNames[type];
+    this.workerFactory = workerFactory ?? (() => new Worker(new URL(type === 'lozza'
+      ? './lozza/lozza12_256.js' : './stockfish/stockfish-19-lite-single.js', import.meta.url)));
     this.worker = null;
     this.pending = null;
     this.ready = null;
@@ -44,7 +64,7 @@ export class Engine {
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         this.pending = null;
-        reject(new Error('Stockfish took too long to respond. Please retry.'));
+        reject(new Error(`${this.name} took too long to respond. Please retry.`));
       }, timeout);
       this.pending = {
         handle,
@@ -63,7 +83,7 @@ export class Engine {
       };
       this.worker.onerror = (event) => {
         event.preventDefault?.();
-        this.pending?.reject(new Error('Stockfish could not load. Check that your browser supports WebAssembly, then retry.'));
+        this.pending?.reject(new Error(`${this.name} could not load. Check your connection and browser support, then retry.`));
       };
       const uci = this.waitFor((line) => {
         if (line === 'uciok') this.pending.resolve();
@@ -85,9 +105,11 @@ export class Engine {
     this.busy = true;
     try {
       await this.initialize();
-      this.worker.postMessage(`setoption name Skill Level value ${skill}`);
-      this.worker.postMessage(`setoption name UCI_LimitStrength value ${limitStrength}`);
-      if (limitStrength) this.worker.postMessage(`setoption name UCI_Elo value ${elo}`);
+      if (this.type === 'stockfish') {
+        this.worker.postMessage(`setoption name Skill Level value ${skill}`);
+        this.worker.postMessage(`setoption name UCI_LimitStrength value ${limitStrength}`);
+        if (limitStrength) this.worker.postMessage(`setoption name UCI_Elo value ${elo}`);
+      }
       this.worker.postMessage(`position startpos${moves.length ? ` moves ${moves.join(' ')}` : ''}`);
       let info = null;
       const result = this.waitFor((line) => {
@@ -95,7 +117,7 @@ export class Engine {
         if (line.startsWith('bestmove ')) {
           const move = line.split(/\s+/)[1];
           if (!info || !/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(move)) {
-            this.pending.reject(new Error('Stockfish returned no usable analysis for this position.'));
+            this.pending.reject(new Error(`${this.name} returned no usable analysis for this position.`));
           } else {
             this.pending.resolve({ ...info, move });
           }

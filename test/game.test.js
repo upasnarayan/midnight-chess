@@ -12,6 +12,7 @@ test('checkmate is described with the winning side', () => {
 test('native engine settings persist and legacy difficulty saves migrate without changing strength', () => {
   const data = { moves: ['e4'], mode: 'computer', human: 'b', flipped: true };
   assert.equal(restoreGame(data).engineSettings.skill, 0);
+  assert.equal(restoreGame(data).engineType, 'stockfish');
   assert.equal(restoreGame(data).engineSettings.limitStrength, true);
   assert.equal(restoreGame({ ...data, difficulty: 100 }).engineSettings.skill, 20);
   assert.equal(restoreGame({ ...data, difficulty: 1 }).engineSettings.time, 100);
@@ -22,6 +23,23 @@ test('native engine settings persist and legacy difficulty saves migrate without
   for (const difficulty of [0, 101, 2.5, '50']) {
     assert.throws(() => restoreGame({ ...data, difficulty }));
   }
+});
+
+test('Lozza saves restore their engine, native settings, and complete history', () => {
+  const data = {
+    moves: ['e4', 'c5'], mode: 'computer', human: 'b', flipped: true,
+    engineType: 'lozza', engineSettings: { depth: 3, time: 800 }
+  };
+  const restored = restoreGame(data);
+  assert.equal(restored.engineType, 'lozza');
+  assert.deepEqual(restored.engineSettings, data.engineSettings);
+  assert.deepEqual(restored.game.history(), data.moves);
+  assert.equal(restored.human, 'b');
+  assert.equal(restored.flipped, true);
+  assert.throws(() => restoreGame({ ...data, engineType: 'unknown' }));
+  assert.throws(() => restoreGame({ ...data, engineType: null }));
+  assert.throws(() => restoreGame({ ...data, engineSettings: { depth: 0, time: 800 } }));
+  assert.throws(() => restoreGame({ ...data, engineType: 'stockfish' }));
 });
 
 test('saved games restore en passant rights, castling rights, and history', () => {

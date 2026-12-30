@@ -5,8 +5,8 @@ import { fileURLToPath } from 'node:url';
 import { Engine, validateEngineSettings, defaultEngineSettings, parseInfo, moveFromUci } from '../dist/engine.js';
 import { Chess } from '../dist/game.js';
 
-function nativeWorker() {
-  const child = spawn(process.execPath, [fileURLToPath(new URL('../node_modules/stockfish/bin/stockfish-19-lite-single.js', import.meta.url))]);
+function nativeWorker(file = new URL('../node_modules/stockfish/bin/stockfish-19-lite-single.js', import.meta.url)) {
+  const child = spawn(process.execPath, [fileURLToPath(file)]);
   const worker = {
     onmessage: null,
     onerror: null,
@@ -41,6 +41,16 @@ test('UCI parsing ignores bound-only and secondary lines and preserves promotion
   assert.throws(() => moveFromUci('(none)'));
 });
 
+test('Lozza settings accept only supported search limits and reject unknown engines', () => {
+  assert.deepEqual(validateEngineSettings({ depth: 1, time: 100 }, 'lozza'), { depth: 1, time: 100 });
+  assert.deepEqual(validateEngineSettings({ depth: 127, time: 5000 }, 'lozza'), { depth: 127, time: 5000 });
+  for (const patch of [{ depth: 0 }, { depth: 128 }, { depth: 1.5 }, { depth: '2' }, { time: 99 }, { time: 5001 }]) {
+    assert.throws(() => validateEngineSettings({ depth: 2, time: 600, ...patch }, 'lozza'));
+  }
+  assert.throws(() => validateEngineSettings({ depth: 2, time: 600 }, 'unknown'));
+  assert.throws(() => new Engine(undefined, '__proto__'));
+});
+
 test('real Stockfish returns a legal move and finds a mating move', async () => {
   const commands = [];
   const engine = new Engine(() => {
@@ -73,12 +83,43 @@ test('real Stockfish returns a legal move and finds a mating move', async () => 
   }
 });
 
+test('real Lozza returns legal moves and mate using only its native search commands', async () => {
+  const commands = [];
+  const engine = new Engine(() => {
+    const worker = nativeWorker(new URL('../vendor/lozza/lozza12_256.cjs', import.meta.url));
+    const send = worker.postMessage;
+    worker.postMessage = (command) => { commands.push(command); send(command); };
+    return worker;
+  }, 'lozza');
+  try {
+    const game = new Chess();
+    const first = await engine.search([], { depth: 2, time: 100 });
+    assert.ok(game.move(moveFromUci(first.move)));
+    assert.ok(first.depth <= 2);
+    game.reset();
+    game.move('e4');
+    const reply = await engine.search(['e2e4'], { depth: 1, time: 100 });
+    assert.ok(game.move(moveFromUci(reply.move)));
+    const mate = await engine.search(['f2f3', 'e7e5', 'g2g4'], { depth: 2, time: 100 });
+    assert.equal(mate.move, 'd8h4');
+    assert.equal(mate.score.type, 'mate');
+    assert.ok(commands.includes('go movetime 100 depth 2'));
+    assert.ok(commands.includes('go movetime 100 depth 1'));
+    assert.ok(commands.includes('position startpos moves e2e4'));
+    assert.ok(!commands.some((command) => /Skill Level|UCI_LimitStrength|UCI_Elo|Temperature/.test(command)));
+  } finally {
+    engine.dispose();
+  }
+});
+
 test('cancellation rejects a pending initialization instead of hanging', async () => {
-  let terminated = false;
-  const engine = new Engine(() => ({ postMessage() {}, terminate() { terminated = true; } }));
-  const pending = engine.search([]);
-  engine.dispose();
-  await assert.rejects(pending, { name: 'AbortError' });
-  assert.equal(terminated, true);
-  assert.equal(engine.busy, false);
+  for (const type of ['stockfish', 'lozza']) {
+    let terminated = false;
+    const engine = new Engine(() => ({ postMessage() {}, terminate() { terminated = true; } }), type);
+    const pending = engine.search([]);
+    engine.dispose();
+    await assert.rejects(pending, { name: 'AbortError' });
+    assert.equal(terminated, true);
+    assert.equal(engine.busy, false);
+  }
 });

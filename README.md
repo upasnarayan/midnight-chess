@@ -6,7 +6,7 @@ A quiet corner of the chess world: a responsive, dark-mode chess game with no ac
 
 ## Features
 
-- Play Stockfish as White or Black, with native **Skill Level**, **UCI_LimitStrength**, and **UCI_Elo** controls.
+- Play Stockfish or the optional experimental Lozza engine as White or Black, with **Default / Advanced** native settings for each.
 - Play a friend on the same device. Remote online multiplayer is not included.
 - Complete legal chess moves, including castling, en passant, and a choice of all four promotions.
 - Check, checkmate, stalemate, insufficient material, repetition, and fifty-move draw detection.
@@ -21,7 +21,7 @@ The rules library automatically ends games on threefold repetition and the fifty
 
 ## Difficulty and move assistance
 
-Choose **New game → Difficulty**. **Default** is initially selected in the new-game menu: it uses Stockfish's lowest supported rating target, UCI_Elo 1320 with UCI_LimitStrength enabled, and a 600 ms per-move budget. It is not a custom beginner engine. Existing games retain their saved settings; choosing Advanced restores their active settings in the form.
+Choose **New game → Chess engine**, then **Difficulty**. Stockfish is the initial engine; **Default** is initially selected in the new-game menu. Stockfish's default uses its lowest supported rating target, UCI_Elo 1320 with UCI_LimitStrength enabled, and a 600 ms per-move budget. It is not a custom beginner engine. Existing games retain their saved engine and settings; choosing Advanced restores their active settings in the form.
 
 Select **Advanced · Stockfish options** to configure the engine directly:
 
@@ -31,6 +31,10 @@ Select **Advanced · Stockfish options** to configure the engine directly:
 - **Search time (ms):** per-move search budget, 100–5000 milliseconds, independent of the strength setting.
 
 The old 1–100 scale is removed. Existing saves migrate to the same skill and search time they previously used. Even Skill Level 0 can be challenging, and Elo targets are approximate rather than guaranteed ratings. These are Stockfish's strength controls, not a bespoke beginner mode.
+
+Select **Lozza · Experimental** to try the unmodified Lozza 12.0, 256-wide JavaScript engine. Its **Default** sends native depth 2 and a 600 ms limit. **Advanced · Lozza options** exposes depth 1–127 and search time 100–5000 ms, passed directly as UCI `go depth` and `movetime` limits. Search stops when either limit is reached. The shallow default is an experiment, not a calibrated beginner rating.
+
+Lozza's development documentation mentions `Temperature`, but the pinned v12.0 release does not implement it. The app exposes only supported search controls and does not inject blunders, select alternative moves, or add custom weakening. Move suggestions and mistake analysis always use full-strength Stockfish, regardless of the opponent engine.
 
 Use **Suggest move** on your turn. It searches at full skill, up to 1000 ms and depth 20, independently of opponent difficulty. The suggested origin and destination are outlined in purple. A persistent board legend identifies yellow as White's last move, blue as Black's last move, and purple as a suggested move. The game is unchanged; play that move yourself or choose another. Suggestions clear when the position changes. A finite engine search finds a strong move, not a mathematically proven optimal move.
 
@@ -68,4 +72,6 @@ Games run entirely in each visitor's browser. No server, API key, or login is re
 
 Rules and notation use [chess.js](https://github.com/jhlywa/chess.js), distributed under its BSD-2-Clause license. The build includes that library's license as `chess-LICENSE.txt`. Board-piece SVG illustrations and the interface are authored for this project.
 
-Computer play and analysis use the unmodified Stockfish.js 19.0.2 lite single-threaded WebAssembly engine, distributed under GPL v3. See [`src/engine-source.txt`](src/engine-source.txt) for the corresponding source and build instructions. The deployed site includes `stockfish/COPYING.txt` and a visible source/license link. The worker runs entirely in the browser without special cross-origin headers, so it works on GitHub Pages. A modern WebAssembly-capable browser is required.
+Stockfish computer play and all move assistance use the unmodified Stockfish.js 19.0.2 lite single-threaded WebAssembly engine, distributed under GPL v3. See [`src/engine-source.txt`](src/engine-source.txt) for the corresponding source and build instructions. The deployed site includes `stockfish/COPYING.txt` and a visible source/license link. The worker runs entirely in the browser without special cross-origin headers, so it works on GitHub Pages. A modern WebAssembly-capable browser is required.
+
+Optional computer play uses the unmodified [Lozza 12.0](https://github.com/op12no2/lozza/releases/tag/v12.0) `lozza12_256.js` release, vendored with its upstream permission notice. The build includes it and `lozza/LICENCE` locally; no external engine requests or server are needed. Source provenance is recorded in `src/engine-source.txt`.

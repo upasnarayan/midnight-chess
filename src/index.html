@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#141817">
-  <meta name="description" content="Play chess against Stockfish or a friend. Practice with move suggestions and retry mistakes in a free, dark-mode chess training tool.">
+  <meta name="description" content="Play chess against Stockfish, Lozza, or a friend. Train with move suggestions and mistake rewinds in a free, dark-mode chess tool.">
   <title>Midnight Chess · Play Chess and Train</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23c9ec93'/%3E%3Ctext x='32' y='47' text-anchor='middle' font-size='48'%3E♞%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="./styles.css">
@@ -21,7 +21,7 @@
       <section class="play-area" aria-label="Chess game">
         <div class="player-bar">
           <div class="player-avatar opponent" id="top-avatar" aria-hidden="true">♟</div>
-          <div class="player-info"><strong id="top-name">Midnight computer</strong><span id="top-detail">Black pieces · UCI_Elo 1320</span><span class="player-last" id="top-last"></span><div class="captured" id="top-captured" aria-label="Pieces captured by top player"></div></div>
+          <div class="player-info"><strong id="top-name">Stockfish computer</strong><span id="top-detail">Black pieces · UCI_Elo 1320</span><span class="player-last" id="top-last"></span><div class="captured" id="top-captured" aria-label="Pieces captured by top player"></div></div>
           <span class="player-tag" id="top-tag">COMPUTER</span>
         </div>
         <div class="board-space"><div class="board-frame"><div id="board" class="board" role="group" aria-label="Chessboard. Use arrow keys to navigate, Enter to select a piece or destination."></div></div></div>
@@ -65,13 +65,15 @@
     </div>
     <p id="notice" role="alert" class="notice" hidden></p>
   </main>
-  <footer><span>Made for the love of the game.</span><a href="./engine-source.txt" target="_blank" rel="noopener noreferrer">Powered by Stockfish · License &amp; source</a><span class="footer-mode"><span class="live-dot"></span> Dark by design</span></footer>
+  <footer><span>Made for the love of the game.</span><a href="./engine-source.txt" target="_blank" rel="noopener noreferrer">Stockfish &amp; Lozza · Licenses &amp; source</a><span class="footer-mode"><span class="live-dot"></span> Dark by design</span></footer>
   <dialog id="new-dialog" aria-labelledby="new-title">
     <form method="dialog" id="new-form">
       <p class="eyebrow">A FRESH PERSPECTIVE</p><h2 id="new-title">Start something great.</h2><p class="dialog-copy">Starting a new game replaces your current board.</p>
-      <label class="field-label" for="game-mode">Play against</label><select id="game-mode"><option value="computer">Midnight computer · Stockfish</option><option value="local">A friend · On this device</option></select>
+      <label class="field-label" for="game-mode">Play against</label><select id="game-mode"><option value="computer">Computer</option><option value="local">A friend · On this device</option></select>
       <label class="field-label" for="play-color">Your pieces</label><select id="play-color"><option value="w">White · Move first</option><option value="b">Black · Move second</option></select>
       <div id="engine-fields">
+        <label class="field-label" for="opponent-engine">Chess engine</label>
+        <select id="opponent-engine"><option value="stockfish">Stockfish</option><option value="lozza">Lozza · Experimental</option></select>
         <label class="field-label" for="engine-preset">Difficulty</label>
         <select id="engine-preset"><option value="default" selected>Default</option><option value="advanced">Advanced · Stockfish options</option></select>
         <p class="dialog-copy" id="default-description">Uses Stockfish's lowest supported rating target (1320 Elo). It can still be challenging.</p>
@@ -83,6 +85,13 @@
         <label class="engine-checkbox"><input id="engine-limit" type="checkbox" checked> UCI_LimitStrength</label>
         <label class="field-label" for="engine-elo">UCI_Elo (1320–3190)</label><input id="engine-elo" type="number" min="1320" max="3190" step="1" value="1320" required disabled>
         <p class="dialog-copy">UCI_LimitStrength uses UCI_Elo instead of Skill Level. Elo targets are approximate. Even Skill Level 0 can be challenging. Search time is the per-move budget (100–5000 ms), not a rating.</p>
+        </div>
+        <div id="lozza-options" hidden>
+          <div class="engine-grid">
+            <div><label class="field-label" for="lozza-depth">Search depth (1–127)</label><input id="lozza-depth" type="number" min="1" max="127" step="1" value="2" required disabled></div>
+            <div><label class="field-label" for="lozza-time">Search time (ms)</label><input id="lozza-time" type="number" min="100" max="5000" step="1" value="600" required disabled></div>
+          </div>
+          <p class="dialog-copy">Native depth and movetime limits; the search stops at whichever it reaches first. Lower depth limits calculation, without a calibrated rating. Lozza 12.0 has no Temperature or Elo option. No custom weakening is applied.</p>
         </div>
       </div>
       <p class="dialog-copy">Local two-player games share this screen. Online multiplayer is not included.</p>
