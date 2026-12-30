@@ -14,7 +14,7 @@
   <header class="site-header">
     <a class="brand" href="./" aria-label="Midnight Chess home"><span class="brand-mark" aria-hidden="true">♞</span><span>midnight<span class="brand-light">chess</span><span class="brand-dot">.</span></span></a>
     <span class="header-note"><span class="live-dot"></span> Play locally or against AI. Train with move suggestions and mistake rewinds.</span>
-    <a class="github-link" href="https://github.com/upasnarayan/midnight-chess" target="_blank" rel="noopener noreferrer">View on GitHub <span aria-hidden="true">↗</span></a>
+    <div class="header-actions"><button type="button" class="theme-button" id="theme-open" aria-haspopup="dialog">Theme</button><a class="github-link" href="https://github.com/upasnarayan/midnight-chess" target="_blank" rel="noopener noreferrer">GitHub <span aria-hidden="true">↗</span></a></div>
   </header>
   <main>
     <div class="game-layout">
@@ -66,6 +66,15 @@
     <p id="notice" role="alert" class="notice" hidden></p>
   </main>
   <footer><span>Local and computer chess.</span><a href="./engine-source.txt" target="_blank" rel="noopener noreferrer">Stockfish &amp; Lozza · Licenses &amp; source</a><span class="footer-mode"><span class="live-dot"></span> Dark mode</span></footer>
+  <dialog id="theme-dialog" aria-labelledby="theme-title" aria-describedby="theme-description">
+    <form method="dialog">
+      <h2 id="theme-title">Color theme</h2>
+      <p class="dialog-copy" id="theme-description">Changes apply immediately and are saved on this browser. Board highlights and their legend adjust with each theme.</p>
+      <fieldset class="theme-grid" id="theme-grid"><legend>Choose a color</legend></fieldset>
+      <p class="dialog-copy">Selected pieces have a dashed border. Suggested moves have a solid border. Destination squares have a thin outline.</p>
+      <div class="dialog-actions"><button class="primary-button">Close</button></div>
+    </form>
+  </dialog>
   <dialog id="new-dialog" aria-labelledby="new-title">
     <form method="dialog" id="new-form">
       <p class="eyebrow">GAME SETUP</p><h2 id="new-title">Start a new game</h2><p class="dialog-copy">Starting a new game replaces your current board.</p>

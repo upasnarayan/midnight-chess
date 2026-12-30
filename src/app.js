@@ -2,6 +2,7 @@ import { Chess, restoreGame, describeGame, latestMoves, animationPieces } from '
 import { pieceSVG, pieceNames } from './pieces.js';
 import { Engine, defaultEngineSettings, defaultSettingsFor, engineNames, validateEngineSettings, uciMove, moveFromUci } from './engine.js';
 import { suggestMove, findLastMistake, positionBefore, moveLabel } from './analysis.js';
+import { initializeTheme } from './theme.js';
 
 const $ = (id) => document.getElementById(id);
 const storageKey = 'midnight-chess-v1';
@@ -33,6 +34,8 @@ function notify(message, kind = 'general') {
   $('notice').dataset.kind = kind;
   $('notice').hidden = false;
 }
+
+initializeTheme(notify);
 
 try {
   const saved = localStorage.getItem(storageKey);

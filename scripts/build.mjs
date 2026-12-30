@@ -1,7 +1,7 @@
 import { mkdir, copyFile } from 'node:fs/promises';
 
 await mkdir('dist', { recursive: true });
-for (const file of ['index.html', 'styles.css', 'app.js', 'game.js', 'pieces.js', 'engine.js', 'analysis.js', 'engine-source.txt']) {
+for (const file of ['index.html', 'styles.css', 'app.js', 'game.js', 'pieces.js', 'engine.js', 'analysis.js', 'theme.js', 'engine-source.txt']) {
   await copyFile(`src/${file}`, `dist/${file}`);
 }
 await copyFile('node_modules/chess.js/dist/esm/chess.js', 'dist/chess.js');
