@@ -11,7 +11,7 @@ A responsive, dark-mode chess game with no accounts, ads, or backend.
 - Complete legal chess moves, including castling, en passant, and a choice of all four promotions.
 - Check, checkmate, stalemate, insufficient material, repetition, and fifty-move draw detection.
 - Legal-move hints, last-move highlights, captured pieces, move history, undo, and board flipping.
-- Six color themes: Green, Blue, Purple, Rose, Amber, and Teal. Choose **Theme** in the header to change the interface, board, and highlight palette immediately. The choice is saved separately from your game on this browser.
+- Six color presets: Green, Blue, Purple, Rose, Amber, and Teal, plus a **Custom** theme with a native color picker and numeric Red/Green/Blue values (0–255). Choose **Theme** in the header to change the interface, board, and highlight palette immediately. The choice is saved separately from your game on this browser.
 - Animated piece movement (including castling and undo), with separate theme-aware trails for White's and Black's latest moves. Destination squares are outlined, and player labels show each move's origin and destination. Reduced-motion preferences disable animations.
 - Automatic game recovery using browser local storage and PGN downloads.
 - **Suggest move:** see Stockfish's best move found for the current position, highlighted without playing it automatically.
@@ -19,6 +19,10 @@ A responsive, dark-mode chess game with no accounts, ads, or backend.
 - Keyboard controls: Tab into the board, arrow keys to navigate, Enter/Space to select a piece or destination, and Escape to deselect.
 
 The rules library automatically ends games on threefold repetition and the fifty-move rule, rather than requiring a tournament-style draw claim. No chess clocks are used.
+
+Custom themes save the original RGB color and derive matching board and highlight colors. Dark colors are lightened where needed to retain readable buttons and markers; the picker and hex readout still show your original choice. Invalid RGB entries show an error without changing the active theme or saved color. Preset saves remain compatible.
+
+Every dialog has a top-right close button. Closing game setup, promotion, reset, or suggestion settings cancels the pending action without changing the game or applying settings. Theme changes apply live and remain selected when that dialog closes.
 
 ## Difficulty and move assistance
 
@@ -37,7 +41,11 @@ Select **Lozza · Experimental** to try the unmodified Lozza 12.0, 256-wide Java
 
 Lozza's development documentation mentions `Temperature`, but the pinned v12.0 release does not implement it. The app exposes only supported search controls and does not inject blunders, select alternative moves, or add custom weakening. Move suggestions and mistake analysis always use full-strength Stockfish, regardless of the opponent engine.
 
-Use **Suggest move** on your turn. It searches at full skill, up to 1000 ms and depth 20, independently of opponent difficulty. The suggested origin and destination have a solid, two-tone outline; selected pieces have a dashed border. A persistent board legend identifies White's last move, Black's last move, and suggested moves using the active theme's colors. The default Green theme uses gold, blue, and purple respectively. Coordinates maintain at least 4.5:1 contrast on all square states; destination outlines and the edges of selection/suggestion markers maintain at least 3:1. The game is unchanged; play that move yourself or choose another. Suggestions clear when the position changes. A finite engine search finds a strong move, not a mathematically proven optimal move.
+Use **Suggest move** on your turn. By default, it searches at full skill, up to 600 ms and depth 20, independently of opponent difficulty. Open **Training tools → Suggestion settings → Advanced** to set a search time of 100–5000 ms and a depth limit of 1–64 plies (one player's move per ply). These are direct Stockfish search limits, within the app's supported ranges; the search stops at whichever limit is reached first. Lower limits return sooner but may miss tactics. Engine worker startup adds to the total wait time. Skill Level stays at 20 with UCI_LimitStrength off.
+
+Suggestion settings apply only after confirmation and are saved separately on this browser. Cancel keeps the current settings; **Default** restores 600 ms and depth 20. The active limits appear in Training tools. They do not change opponent settings or the analysis used for mistake rewinds.
+
+The suggested origin and destination have a solid, two-tone outline; selected pieces have a dashed border. A persistent board legend identifies White's last move, Black's last move, and suggested moves using the active theme's colors. The default Green theme uses gold, blue, and purple respectively. Coordinates maintain at least 4.5:1 contrast on all square states; destination outlines and the edges of selection/suggestion markers maintain at least 3:1. The game is unchanged; play that move yourself or choose another. Suggestions clear when the position changes. A finite engine search finds a strong move, not a mathematically proven optimal move.
 
 Use **Reset to last good move** during your turn or after a game ends. It checks your moves from latest to earliest, looking for a move that lost at least one pawn (100 centipawns) of engine evaluation relative to the engine's preferred move. Changes in mate distance alone do not count as a pawn loss. Each position search uses full skill, up to 300 ms and depth 18. In local two-player games, the visible **Reset for** selector chooses the side; computer games use your color.
 

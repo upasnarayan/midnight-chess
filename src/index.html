@@ -50,6 +50,7 @@
             <button class="outline-button" id="suggest-move">Suggest move</button>
             <button class="outline-button" id="reset-good">Reset to last good move</button>
           </div>
+          <div class="suggestion-settings-row"><button type="button" class="text-button" id="suggestion-settings" aria-haspopup="dialog" aria-describedby="suggestion-limits">Suggestion settings</button><span id="suggestion-limits">600 ms · Depth 20</span></div>
           <div class="coach-side" id="coach-side" hidden><label for="coach-color">Reset for</label><select id="coach-color"><option value="w">White</option><option value="b">Black</option></select></div>
           <p id="coach-message" class="coach-message" role="status" aria-live="polite">Select Suggest move for a Stockfish recommendation.</p>
           <button class="text-button" id="coach-cancel" hidden>Cancel search</button>
@@ -66,17 +67,48 @@
     <p id="notice" role="alert" class="notice" hidden></p>
   </main>
   <footer><span>Local and computer chess.</span><a href="./engine-source.txt" target="_blank" rel="noopener noreferrer">Stockfish &amp; Lozza · Licenses &amp; source</a><span class="footer-mode"><span class="live-dot"></span> Dark mode</span></footer>
+  <dialog id="suggestion-dialog" aria-labelledby="suggestion-title" aria-describedby="suggestion-description">
+    <form method="dialog" id="suggestion-form">
+      <button type="button" class="dialog-close" data-close-dialog aria-label="Close suggestion settings">&times;</button>
+      <h2 id="suggestion-title">Suggestion settings</h2>
+      <p class="dialog-copy" id="suggestion-description">Applies only to Suggest move. Opponent settings and mistake rewinds are unchanged.</p>
+      <label class="field-label" for="suggestion-preset">Search limits</label>
+      <select id="suggestion-preset"><option value="default">Default · 600 ms, depth 20</option><option value="advanced">Advanced · Stockfish options</option></select>
+      <div id="suggestion-options" class="engine-grid" hidden>
+        <div><label class="field-label" for="suggestion-time">Search time (ms)</label><input id="suggestion-time" type="number" min="100" max="5000" step="1" value="600" required disabled></div>
+        <div><label class="field-label" for="suggestion-depth">Depth limit (plies)</label><input id="suggestion-depth" type="number" min="1" max="64" step="1" value="20" required disabled></div>
+      </div>
+      <p class="dialog-copy">Time: 100 to 5000 ms. Depth: 1 to 64 plies (a ply is one player's move). Search stops at whichever limit is reached first. Lower limits return sooner but may miss tactics. Engine startup adds to the wait time.</p>
+      <p class="dialog-copy">Suggestions always use full-strength Stockfish, with no Elo limiter. Settings are saved on this browser.</p>
+      <p class="notice" id="suggestion-settings-error" role="alert" hidden></p>
+      <div class="dialog-actions"><button value="cancel" class="text-button" formnovalidate>Cancel</button><button value="apply" class="primary-button">Apply settings</button></div>
+    </form>
+  </dialog>
   <dialog id="theme-dialog" aria-labelledby="theme-title" aria-describedby="theme-description">
     <form method="dialog">
+      <button type="button" class="dialog-close" data-close-dialog aria-label="Close color theme">&times;</button>
       <h2 id="theme-title">Color theme</h2>
       <p class="dialog-copy" id="theme-description">Changes apply immediately and are saved on this browser. Board highlights and their legend adjust with each theme.</p>
       <fieldset class="theme-grid" id="theme-grid"><legend>Choose a color</legend></fieldset>
+      <fieldset class="custom-color-fields">
+        <legend>Custom color (RGB)</legend>
+        <div class="rgb-inputs">
+          <label>Picker<input type="color" id="theme-color" value="#c7eba2" aria-label="Custom theme color"></label>
+          <label for="theme-red">Red<input type="number" id="theme-red" min="0" max="255" step="1" value="199" required aria-describedby="theme-color-error"></label>
+          <label for="theme-green">Green<input type="number" id="theme-green" min="0" max="255" step="1" value="235" required aria-describedby="theme-color-error"></label>
+          <label for="theme-blue">Blue<input type="number" id="theme-blue" min="0" max="255" step="1" value="162" required aria-describedby="theme-color-error"></label>
+        </div>
+        <output id="theme-hex" for="theme-color theme-red theme-green theme-blue">#C7EBA2</output>
+        <p id="theme-color-error" class="dialog-copy" role="alert" hidden>Enter a whole number from 0 to 255 for each RGB value. The theme has not changed.</p>
+        <p class="dialog-copy">Dark colors are lightened where needed for readable buttons and highlights. Board colors are derived from your choice.</p>
+      </fieldset>
       <p class="dialog-copy">Selected pieces have a dashed border. Suggested moves have a solid border. Destination squares have a thin outline.</p>
-      <div class="dialog-actions"><button class="primary-button">Close</button></div>
+      <div class="dialog-actions"><button class="primary-button" formnovalidate>Close</button></div>
     </form>
   </dialog>
   <dialog id="new-dialog" aria-labelledby="new-title">
     <form method="dialog" id="new-form">
+      <button type="button" class="dialog-close" data-close-dialog aria-label="Close game setup and keep playing" title="Keep playing">&times;</button>
       <p class="eyebrow">GAME SETUP</p><h2 id="new-title">Start a new game</h2><p class="dialog-copy">Starting a new game replaces your current board.</p>
       <label class="field-label" for="game-mode">Play against</label><select id="game-mode"><option value="computer">Computer</option><option value="local">A friend · On this device</option></select>
       <label class="field-label" for="play-color">Your pieces</label><select id="play-color"><option value="w">White · Move first</option><option value="b">Black · Move second</option></select>
@@ -105,12 +137,12 @@
       </div>
       <p class="dialog-copy">Local two-player games share this screen. Online multiplayer is not included.</p>
       <p class="notice" id="settings-error" role="alert" hidden></p>
-      <div class="dialog-actions"><button value="cancel" class="text-button" formnovalidate>Keep playing</button><button value="start" class="primary-button">Start game <span aria-hidden="true">↗</span></button></div>
+      <div class="dialog-actions"><button value="cancel" class="text-button" formnovalidate>Cancel</button><button value="start" class="primary-button">Start game <span aria-hidden="true">↗</span></button></div>
     </form>
   </dialog>
-  <dialog id="promotion-dialog" aria-labelledby="promotion-title"><h2 id="promotion-title">Promote pawn</h2><p class="dialog-copy">Choose your pawn's new piece.</p><div id="promotion-options" class="promotion-options"></div><button type="button" class="text-button" id="promotion-cancel">Cancel promotion</button></dialog>
+  <dialog id="promotion-dialog" aria-labelledby="promotion-title"><button type="button" class="dialog-close" data-close-dialog aria-label="Close pawn promotion">&times;</button><h2 id="promotion-title">Promote pawn</h2><p class="dialog-copy">Choose your pawn's new piece.</p><div id="promotion-options" class="promotion-options"></div><button type="button" class="text-button" id="promotion-cancel">Cancel promotion</button></dialog>
   <dialog id="reset-dialog" aria-labelledby="reset-title">
-    <form method="dialog"><h2 id="reset-title">Reset to last good move?</h2><p class="dialog-copy" id="reset-summary"></p><p class="dialog-copy">This replaces the rest of the game, including its saved moves. Cancel and download the PGN first if you want to keep the original.</p><div class="dialog-actions"><button value="cancel" class="text-button">Keep playing</button><button value="reset" class="primary-button">Reset position</button></div></form>
+    <form method="dialog"><button type="button" class="dialog-close" data-close-dialog aria-label="Close position reset and keep playing" title="Keep playing">&times;</button><h2 id="reset-title">Reset to last good move?</h2><p class="dialog-copy" id="reset-summary"></p><p class="dialog-copy">This replaces the rest of the game, including its saved moves. Cancel and download the PGN first if you want to keep the original.</p><div class="dialog-actions"><button value="cancel" class="text-button">Cancel</button><button value="reset" class="primary-button">Reset position</button></div></form>
   </dialog>
 </body>
 </html>

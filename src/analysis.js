@@ -1,6 +1,16 @@
 import { Chess } from './game.js';
 import { uciMove, moveFromUci } from './engine.js';
 
+export const defaultSuggestionSettings = Object.freeze({ time: 600, depth: 20 });
+
+export function validateSuggestionSettings(settings) {
+  if (!settings || !Number.isInteger(settings.time) || settings.time < 100 || settings.time > 5000 ||
+      !Number.isInteger(settings.depth) || settings.depth < 1 || settings.depth > 64) {
+    throw new RangeError('Use a search time of 100 to 5000 ms and a depth limit of 1 to 64.');
+  }
+  return { time: settings.time, depth: settings.depth };
+}
+
 function checkCancelled(signal) {
   if (signal?.aborted) throw new DOMException('Analysis cancelled', 'AbortError');
 }
@@ -27,10 +37,11 @@ export function positionBefore(game, index) {
   return position;
 }
 
-export async function suggestMove(game, engine, { signal } = {}) {
+export async function suggestMove(game, engine, { signal, settings = defaultSuggestionSettings } = {}) {
   checkCancelled(signal);
   if (game.isGameOver()) throw new Error('This game is over. Reset a previous mistake or start a new game.');
-  const result = await engine.search(game.history({ verbose: true }).map(uciMove), { skill: 20, time: 1000, depth: 20 });
+  const limits = validateSuggestionSettings(settings);
+  const result = await engine.search(game.history({ verbose: true }).map(uciMove), { ...limits, skill: 20, limitStrength: false });
   checkCancelled(signal);
   const position = new Chess(game.fen());
   const move = position.move(moveFromUci(result.move));

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Chess } from '../dist/game.js';
-import { suggestMove, findLastMistake, positionBefore } from '../dist/analysis.js';
+import { suggestMove, findLastMistake, positionBefore, validateSuggestionSettings } from '../dist/analysis.js';
 
 test('a suggestion uses full strength, returns a legal move, and leaves the game untouched', async () => {
   const game = new Chess();
@@ -11,7 +11,9 @@ test('a suggestion uses full strength, returns a legal move, and leaves the game
     async search(moves, options) {
       assert.deepEqual(moves, ['e2e4']);
       assert.equal(options.skill, 20);
-      assert.equal(options.time, 1000);
+      assert.equal(options.time, 600);
+      assert.equal(options.depth, 20);
+      assert.equal(options.limitStrength, false);
       return { move: 'c7c5', depth: 19 };
     }
   });
@@ -19,6 +21,35 @@ test('a suggestion uses full strength, returns a legal move, and leaves the game
   assert.equal(suggestion.from, 'c7');
   assert.equal(suggestion.to, 'c5');
   assert.equal(game.fen(), fen);
+});
+
+test('custom suggestion limits pass directly to Stockfish without weakening or changing the game', async () => {
+  const game = new Chess();
+  const fen = game.fen();
+  const result = await suggestMove(game, {
+    async search(moves, options) {
+      assert.deepEqual(moves, []);
+      assert.deepEqual(options, { time: 150, depth: 4, skill: 20, limitStrength: false });
+      return { move: 'e2e4', depth: 4 };
+    }
+  }, { settings: { time: 150, depth: 4, skill: 0, limitStrength: true } });
+  assert.equal(result.san, 'e4');
+  assert.equal(game.fen(), fen);
+});
+
+test('suggestion settings validate exact time and depth boundaries before starting an engine', async () => {
+  assert.deepEqual(validateSuggestionSettings({ time: 100, depth: 1 }), { time: 100, depth: 1 });
+  assert.deepEqual(validateSuggestionSettings({ time: 5000, depth: 64 }), { time: 5000, depth: 64 });
+  for (const settings of [
+    { time: 99, depth: 20 }, { time: 5001, depth: 20 }, { time: '600', depth: 20 },
+    { time: 600.5, depth: 20 }, { time: 600, depth: 0 }, { time: 600, depth: 65 },
+    { time: 600, depth: 1.5 }, {}, null
+  ]) {
+    assert.throws(() => validateSuggestionSettings(settings));
+    await assert.rejects(suggestMove(new Chess(), {
+      search() { assert.fail('Invalid settings must not start a search'); }
+    }, { settings }), /search time/);
+  }
 });
 
 test('suggestions reject finished games and illegal engine moves', async () => {

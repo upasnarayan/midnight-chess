@@ -1,11 +1,13 @@
 import { Chess, restoreGame, describeGame, latestMoves, animationPieces } from './game.js';
 import { pieceSVG, pieceNames } from './pieces.js';
 import { Engine, defaultEngineSettings, defaultSettingsFor, engineNames, validateEngineSettings, uciMove, moveFromUci } from './engine.js';
-import { suggestMove, findLastMistake, positionBefore, moveLabel } from './analysis.js';
+import { suggestMove, findLastMistake, positionBefore, moveLabel, defaultSuggestionSettings, validateSuggestionSettings } from './analysis.js';
 import { initializeTheme } from './theme.js';
 
 const $ = (id) => document.getElementById(id);
 const storageKey = 'midnight-chess-v1';
+const suggestionStorageKey = 'midnight-chess-suggestions-v1';
+let suggestionSettings = { ...defaultSuggestionSettings };
 let game = new Chess();
 let mode = 'computer';
 let human = 'w';
@@ -36,6 +38,18 @@ function notify(message, kind = 'general') {
 }
 
 initializeTheme(notify);
+
+for (const button of document.querySelectorAll('[data-close-dialog]')) {
+  button.addEventListener('click', () => button.closest('dialog').close('cancel'));
+}
+
+try {
+  const saved = localStorage.getItem(suggestionStorageKey);
+  if (saved !== null) suggestionSettings = validateSuggestionSettings(JSON.parse(saved));
+} catch (error) {
+  console.warn('Unable to restore suggestion settings:', error);
+  notify('Your suggestion settings could not be loaded. Using the default 600 ms and depth 20.', 'suggestion-settings');
+}
 
 try {
   const saved = localStorage.getItem(storageKey);
@@ -244,6 +258,8 @@ function render() {
   $('mode-badge').textContent = mode === 'computer' ? 'VS COMPUTER' : 'LOCAL TWO-PLAYER';
   $('engine-retry').hidden = !computerFailed;
   $('suggest-move').disabled = Boolean(assistance) || game.isGameOver() || isComputerTurn() || Boolean(pendingPromotion);
+  $('suggestion-settings').disabled = Boolean(assistance);
+  $('suggestion-limits').textContent = `${suggestionSettings.time} ms · Depth ${suggestionSettings.depth}`;
   const learner = mode === 'computer' ? human : $('coach-color').value;
   $('reset-good').disabled = Boolean(assistance) || thinking || !game.history({ verbose: true }).some((move) => move.color === learner);
   $('coach-cancel').hidden = !assistance;
@@ -496,6 +512,56 @@ $('new-dialog').addEventListener('close', () => {
 });
 $('engine-retry').addEventListener('click', scheduleComputer);
 
+function updateSuggestionFields() {
+  const advanced = $('suggestion-preset').value === 'advanced';
+  $('suggestion-options').hidden = !advanced;
+  $('suggestion-time').disabled = !advanced;
+  $('suggestion-depth').disabled = !advanced;
+}
+
+function readSuggestionSettings() {
+  return $('suggestion-preset').value === 'default' ? { ...defaultSuggestionSettings } : validateSuggestionSettings({
+    time: Number($('suggestion-time').value),
+    depth: Number($('suggestion-depth').value)
+  });
+}
+
+$('suggestion-settings').addEventListener('click', () => {
+  if (assistance) return;
+  $('suggestion-time').value = suggestionSettings.time;
+  $('suggestion-depth').value = suggestionSettings.depth;
+  $('suggestion-preset').value = suggestionSettings.time === defaultSuggestionSettings.time &&
+    suggestionSettings.depth === defaultSuggestionSettings.depth ? 'default' : 'advanced';
+  $('suggestion-settings-error').hidden = true;
+  updateSuggestionFields();
+  $('suggestion-dialog').returnValue = '';
+  $('suggestion-dialog').showModal();
+});
+$('suggestion-preset').addEventListener('change', updateSuggestionFields);
+$('suggestion-form').addEventListener('submit', (event) => {
+  if (event.submitter?.value !== 'apply') return;
+  try {
+    readSuggestionSettings();
+  } catch (error) {
+    event.preventDefault();
+    console.error('Invalid suggestion settings:', error);
+    $('suggestion-settings-error').textContent = error.message;
+    $('suggestion-settings-error').hidden = false;
+  }
+});
+$('suggestion-dialog').addEventListener('close', () => {
+  if ($('suggestion-dialog').returnValue !== 'apply') return;
+  suggestionSettings = readSuggestionSettings();
+  try {
+    localStorage.setItem(suggestionStorageKey, JSON.stringify(suggestionSettings));
+    if ($('notice').dataset.kind === 'suggestion-settings') $('notice').hidden = true;
+  } catch (error) {
+    console.warn('Unable to save suggestion settings:', error);
+    notify('This browser could not save your suggestion settings. They will apply until you reload.', 'suggestion-settings');
+  }
+  render();
+});
+
 function cancelAssistance(message = 'Select Suggest move for a Stockfish recommendation.') {
   assistance?.controller.abort();
   assistance?.engine.dispose();
@@ -512,12 +578,14 @@ async function requestAssistance(kind) {
   suggestion = null;
   selected = null;
   const learner = mode === 'computer' ? human : $('coach-color').value;
-  $('coach-message').textContent = kind === 'hint' ? 'Finding a strong move for this position…' : 'Looking for your most recent significant mistake…';
+  $('coach-message').textContent = kind === 'hint'
+    ? `Finding a move with up to ${suggestionSettings.time} ms of calculation…` : 'Looking for your most recent significant mistake…';
   render();
   $('coach-cancel').focus({ preventScroll: true });
   try {
     const options = {
       signal: task.controller.signal,
+      settings: suggestionSettings,
       onProgress: (text) => {
         if (assistance === task) $('coach-message').textContent = text;
       }
