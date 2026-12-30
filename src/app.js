@@ -39,7 +39,7 @@ try {
   if (saved) ({ game, mode, human, flipped, engineType, engineSettings } = restoreGame(JSON.parse(saved)));
 } catch (error) {
   console.warn('Unable to restore the saved chess game:', error);
-  notify('Your saved game could not be loaded. A fresh board is ready. Playing a move, flipping the board, or starting a new game will replace the old save.');
+  notify('Your saved game could not be loaded. The board has been reset. Playing a move, flipping the board, or starting a new game will replace the old save.');
 }
 playEngine = new Engine(undefined, engineType);
 
@@ -182,7 +182,7 @@ function renderHistory() {
   const moves = game.history();
   const container = $('history');
   if (moves.length === 0) {
-    container.innerHTML = '<div class="empty-history"><span aria-hidden="true">♞</span><strong>Every game starts with a move.</strong><p>Your story unfolds here.</p></div>';
+    container.innerHTML = '<div class="empty-history"><span aria-hidden="true">♞</span><strong>No moves yet.</strong><p>Moves will appear here.</p></div>';
   } else {
     const fragment = document.createDocumentFragment();
     for (let i = 0; i < moves.length; i += 2) {
@@ -493,7 +493,7 @@ $('new-dialog').addEventListener('close', () => {
 });
 $('engine-retry').addEventListener('click', scheduleComputer);
 
-function cancelAssistance(message = 'Need a hand? Ask for a move suggestion.') {
+function cancelAssistance(message = 'Select Suggest move for a Stockfish recommendation.') {
   assistance?.controller.abort();
   assistance?.engine.dispose();
   assistance = null;

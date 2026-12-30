@@ -47,10 +47,10 @@ export function restoreGame(data) {
 
 export function describeGame(game) {
   const turn = game.turn() === 'w' ? 'White' : 'Black';
-  if (game.isCheckmate()) return { title: `${turn === 'White' ? 'Black' : 'White'} wins!`, detail: 'Checkmate. A game well played.' };
+  if (game.isCheckmate()) return { title: `${turn === 'White' ? 'Black' : 'White'} wins!`, detail: 'Checkmate.' };
   if (game.isStalemate()) return { title: 'Draw by stalemate', detail: 'No legal moves, but the king is safe.' };
   if (game.isThreefoldRepetition()) return { title: 'Draw by repetition', detail: 'The same position appeared three times.' };
   if (game.isInsufficientMaterial()) return { title: 'Draw', detail: 'Not enough material for checkmate.' };
   if (game.isDrawByFiftyMoves()) return { title: 'Draw · Fifty-move rule', detail: 'Fifty moves without a pawn move or capture.' };
-  return { title: `${turn} to move${game.isCheck() ? ' · Check!' : ''}`, detail: game.isCheck() ? 'Your king needs a little attention.' : game.history().length ? 'Take your time. Find your next move.' : 'A fresh board. A world of possibilities.' };
+  return { title: `${turn} to move${game.isCheck() ? ' · Check!' : ''}`, detail: game.isCheck() ? `${turn} is in check.` : 'Select a piece to move.' };
 }

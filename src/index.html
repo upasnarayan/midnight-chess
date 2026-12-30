@@ -39,36 +39,36 @@
       <aside class="sidebar" aria-label="Game controls and move history">
         <section class="card game-card">
           <div class="card-heading"><h1>Game</h1><span class="pill" id="mode-badge">VS COMPUTER</span></div>
-          <div class="turn-panel"><span class="turn-piece" id="turn-piece" aria-hidden="true">♙</span><div><strong id="status" role="status" aria-live="polite">White to move</strong><p id="status-detail">A fresh board. A world of possibilities.</p></div><span class="live-dot" id="turn-dot"></span></div>
+          <div class="turn-panel"><span class="turn-piece" id="turn-piece" aria-hidden="true">♙</span><div><strong id="status" role="status" aria-live="polite">White to move</strong><p id="status-detail">Select a piece to move.</p></div><span class="live-dot" id="turn-dot"></span></div>
           <button class="primary-button" id="new-game"><span aria-hidden="true">＋</span> New game <span aria-hidden="true">↗</span></button>
           <div class="secondary-actions"><button id="undo"><span aria-hidden="true">↶</span> Undo move</button><button id="flip"><span aria-hidden="true">⇅</span> Flip board</button></div>
           <button class="outline-button" id="engine-retry" hidden>Retry computer move</button>
         </section>
         <section class="card coach-card" aria-labelledby="coach-title">
-          <div class="card-heading"><h2 id="coach-title">A little help</h2><span class="pill">STOCKFISH</span></div>
+          <div class="card-heading"><h2 id="coach-title">Training tools</h2><span class="pill">STOCKFISH</span></div>
           <div class="coach-actions">
             <button class="outline-button" id="suggest-move">Suggest move</button>
             <button class="outline-button" id="reset-good">Reset to last good move</button>
           </div>
           <div class="coach-side" id="coach-side" hidden><label for="coach-color">Reset for</label><select id="coach-color"><option value="w">White</option><option value="b">Black</option></select></div>
-          <p id="coach-message" class="coach-message" role="status" aria-live="polite">Need a hand? Ask for a move suggestion.</p>
+          <p id="coach-message" class="coach-message" role="status" aria-live="polite">Select Suggest move for a Stockfish recommendation.</p>
           <button class="text-button" id="coach-cancel" hidden>Cancel search</button>
           <details class="coach-help"><summary>How reset works</summary><p>Rewind to before your most recent move that lost at least a pawn's worth of engine evaluation. You confirm before later moves are removed. A better move is not necessarily a winning move; analysis is limited.</p></details>
         </section>
         <section class="card history-card">
           <div class="card-heading"><h2>Move history</h2><span id="move-count" class="muted">0 moves</span></div>
           <div class="history-columns" aria-hidden="true"><span>#</span><span>WHITE</span><span>BLACK</span></div>
-          <div id="history" class="history" aria-label="Moves played"><div class="empty-history"><span aria-hidden="true">♞</span><strong>Every game starts with a move.</strong><p>Your story unfolds here.</p></div></div>
+          <div id="history" class="history" aria-label="Moves played"><div class="empty-history"><span aria-hidden="true">♞</span><strong>No moves yet.</strong><p>Moves will appear here.</p></div></div>
           <div class="history-footer"><label class="hint-toggle"><input type="checkbox" id="hints" checked><span class="switch" aria-hidden="true"></span> Show legal moves</label><button id="download" class="icon-button" aria-label="Download game as PGN" title="Download PGN">↓</button></div>
         </section>
       </aside>
     </div>
     <p id="notice" role="alert" class="notice" hidden></p>
   </main>
-  <footer><span>Made for the love of the game.</span><a href="./engine-source.txt" target="_blank" rel="noopener noreferrer">Stockfish &amp; Lozza · Licenses &amp; source</a><span class="footer-mode"><span class="live-dot"></span> Dark by design</span></footer>
+  <footer><span>Local and computer chess.</span><a href="./engine-source.txt" target="_blank" rel="noopener noreferrer">Stockfish &amp; Lozza · Licenses &amp; source</a><span class="footer-mode"><span class="live-dot"></span> Dark mode</span></footer>
   <dialog id="new-dialog" aria-labelledby="new-title">
     <form method="dialog" id="new-form">
-      <p class="eyebrow">A FRESH PERSPECTIVE</p><h2 id="new-title">Start something great.</h2><p class="dialog-copy">Starting a new game replaces your current board.</p>
+      <p class="eyebrow">GAME SETUP</p><h2 id="new-title">Start a new game</h2><p class="dialog-copy">Starting a new game replaces your current board.</p>
       <label class="field-label" for="game-mode">Play against</label><select id="game-mode"><option value="computer">Computer</option><option value="local">A friend · On this device</option></select>
       <label class="field-label" for="play-color">Your pieces</label><select id="play-color"><option value="w">White · Move first</option><option value="b">Black · Move second</option></select>
       <div id="engine-fields">
@@ -96,12 +96,12 @@
       </div>
       <p class="dialog-copy">Local two-player games share this screen. Online multiplayer is not included.</p>
       <p class="notice" id="settings-error" role="alert" hidden></p>
-      <div class="dialog-actions"><button value="cancel" class="text-button" formnovalidate>Keep playing</button><button value="start" class="primary-button">Let's play <span aria-hidden="true">↗</span></button></div>
+      <div class="dialog-actions"><button value="cancel" class="text-button" formnovalidate>Keep playing</button><button value="start" class="primary-button">Start game <span aria-hidden="true">↗</span></button></div>
     </form>
   </dialog>
-  <dialog id="promotion-dialog" aria-labelledby="promotion-title"><h2 id="promotion-title">A well-earned promotion.</h2><p class="dialog-copy">Choose your pawn's new piece.</p><div id="promotion-options" class="promotion-options"></div><button type="button" class="text-button" id="promotion-cancel">Cancel promotion</button></dialog>
+  <dialog id="promotion-dialog" aria-labelledby="promotion-title"><h2 id="promotion-title">Promote pawn</h2><p class="dialog-copy">Choose your pawn's new piece.</p><div id="promotion-options" class="promotion-options"></div><button type="button" class="text-button" id="promotion-cancel">Cancel promotion</button></dialog>
   <dialog id="reset-dialog" aria-labelledby="reset-title">
-    <form method="dialog"><h2 id="reset-title">Try that turn again?</h2><p class="dialog-copy" id="reset-summary"></p><p class="dialog-copy">This replaces the rest of the game, including its saved moves. Cancel and download the PGN first if you want to keep the original.</p><div class="dialog-actions"><button value="cancel" class="text-button">Keep playing</button><button value="reset" class="primary-button">Reset position</button></div></form>
+    <form method="dialog"><h2 id="reset-title">Reset to last good move?</h2><p class="dialog-copy" id="reset-summary"></p><p class="dialog-copy">This replaces the rest of the game, including its saved moves. Cancel and download the PGN first if you want to keep the original.</p><div class="dialog-actions"><button value="cancel" class="text-button">Keep playing</button><button value="reset" class="primary-button">Reset position</button></div></form>
   </dialog>
 </body>
 </html>
