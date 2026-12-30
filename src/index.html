@@ -17,15 +17,11 @@
     <a class="github-link" href="https://github.com/upasnarayan/midnight-chess" target="_blank" rel="noopener noreferrer">View on GitHub <span aria-hidden="true">↗</span></a>
   </header>
   <main>
-    <section class="intro">
-      <div><p class="eyebrow">THE BOARD IS YOURS</p><h1>Your next move<span>.</span></h1><p class="intro-copy">Slow down. Think ahead. Enjoy the game.</p></div>
-      <div class="session-label"><span class="live-dot"></span> NO SIGN-UP. JUST CHESS.</div>
-    </section>
     <div class="game-layout">
       <section class="play-area" aria-label="Chess game">
         <div class="player-bar">
           <div class="player-avatar opponent" id="top-avatar" aria-hidden="true">♟</div>
-          <div class="player-info"><strong id="top-name">Midnight computer</strong><span id="top-detail">Black pieces · Level 35 / 100</span><span class="player-last" id="top-last"></span><div class="captured" id="top-captured" aria-label="Pieces captured by top player"></div></div>
+          <div class="player-info"><strong id="top-name">Midnight computer</strong><span id="top-detail">Black pieces · UCI_Elo 1320</span><span class="player-last" id="top-last"></span><div class="captured" id="top-captured" aria-label="Pieces captured by top player"></div></div>
           <span class="player-tag" id="top-tag">COMPUTER</span>
         </div>
         <div class="board-space"><div class="board-frame"><div id="board" class="board" role="group" aria-label="Chessboard. Use arrow keys to navigate, Enter to select a piece or destination."></div></div></div>
@@ -38,12 +34,21 @@
       </section>
       <aside class="sidebar" aria-label="Game controls and move history">
         <section class="card game-card">
-          <div class="card-heading"><h2>Let's play</h2><span class="pill" id="mode-badge">VS COMPUTER</span></div>
+          <div class="card-heading"><h1>Game</h1><span class="pill" id="mode-badge">VS COMPUTER</span></div>
           <div class="turn-panel"><span class="turn-piece" id="turn-piece" aria-hidden="true">♙</span><div><strong id="status" role="status" aria-live="polite">White to move</strong><p id="status-detail">A fresh board. A world of possibilities.</p></div><span class="live-dot" id="turn-dot"></span></div>
           <button class="primary-button" id="new-game"><span aria-hidden="true">＋</span> New game <span aria-hidden="true">↗</span></button>
           <div class="secondary-actions"><button id="undo"><span aria-hidden="true">↶</span> Undo move</button><button id="flip"><span aria-hidden="true">⇅</span> Flip board</button></div>
-          <button class="review-button" id="engine-retry" hidden>Retry computer move</button>
-          <button class="review-button" id="review-open" hidden>✧ Learn from this game</button>
+          <button class="outline-button" id="engine-retry" hidden>Retry computer move</button>
+        </section>
+        <section class="card coach-card" aria-labelledby="coach-title">
+          <div class="card-heading"><h2 id="coach-title">A little help</h2><span class="pill">STOCKFISH</span></div>
+          <div class="coach-actions">
+            <button class="outline-button" id="suggest-move">Suggest move</button>
+            <button class="outline-button" id="reset-good">Reset to last good move</button>
+          </div>
+          <p id="coach-message" class="coach-message" role="status" aria-live="polite">Need a hand? Ask for a move suggestion.</p>
+          <button class="text-button" id="coach-cancel" hidden>Cancel search</button>
+          <details class="coach-help"><summary>How reset works</summary><p>Rewind to before your most recent move that lost at least a pawn's worth of engine evaluation. You confirm before later moves are removed. A better move is not necessarily a winning move; analysis is limited.</p><label for="coach-color" id="coach-color-label">Reset for</label><select id="coach-color"><option value="w">White</option><option value="b">Black</option></select></details>
         </section>
         <section class="card history-card">
           <div class="card-heading"><h2>Move history</h2><span id="move-count" class="muted">0 moves</span></div>
@@ -51,29 +56,6 @@
           <div id="history" class="history" aria-label="Moves played"><div class="empty-history"><span aria-hidden="true">♞</span><strong>Every game starts with a move.</strong><p>Your story unfolds here.</p></div></div>
           <div class="history-footer"><label class="hint-toggle"><input type="checkbox" id="hints" checked><span class="switch" aria-hidden="true"></span> Show legal moves</label><button id="download" class="icon-button" aria-label="Download game as PGN" title="Download PGN">↓</button></div>
         </section>
-        <section class="card review-card" id="review-panel" aria-labelledby="review-title" hidden>
-          <div class="card-heading"><h2 id="review-title">Your next insight</h2><span class="pill">POST-GAME</span></div>
-          <div class="review-selectors">
-            <div><label class="field-label" for="review-color">Learn as</label><select id="review-color"><option value="w">White</option><option value="b">Black</option></select></div>
-            <div><label class="field-label" for="review-line">Board timeline</label><select id="review-line"><option value="actual">Game as played</option><option value="variation" id="variation-option" disabled>Suggested continuation</option></select></div>
-          </div>
-          <div class="review-nav" aria-label="Replay controls">
-            <button id="review-first" aria-label="Go to first position" title="First position">⇤</button>
-            <button id="review-back" aria-label="Previous position" title="Previous position">←</button>
-            <span id="review-position" aria-live="polite"></span>
-            <button id="review-next" aria-label="Next position" title="Next position">→</button>
-            <button id="review-last" aria-label="Go to last position" title="Last position">⇥</button>
-          </div>
-          <div class="review-details" tabindex="0" role="region" aria-label="Analysis explanation and moves">
-            <p id="review-progress" class="review-progress" role="status" aria-live="polite"></p>
-            <p id="review-explanation" class="review-explanation"></p>
-            <div id="review-steps" class="review-steps" aria-label="Choose a move to view"></div>
-            <button id="review-analyze" class="review-button">Analyze again</button>
-            <p class="analysis-caveat">Stockfish's limited-depth analysis is a guide, not a guarantee of victory. A suggested line assumes both players follow it; other replies are possible.</p>
-          </div>
-          <button class="text-button exit-review" id="review-close">Back to final board</button>
-        </section>
-        <section class="tip-card"><span class="tip-icon" aria-hidden="true">✧</span><div><p class="eyebrow">A THOUGHT FOR YOUR GAME</p><p>“When you see a good move,<br>look for a better one.”</p><span>— Emanuel Lasker</span></div></section>
       </aside>
     </div>
     <p id="notice" role="alert" class="notice" hidden></p>
@@ -84,16 +66,28 @@
       <p class="eyebrow">A FRESH PERSPECTIVE</p><h2 id="new-title">Start something great.</h2><p class="dialog-copy">Starting a new game replaces your current board.</p>
       <label class="field-label" for="game-mode">Play against</label><select id="game-mode"><option value="computer">Midnight computer · Stockfish</option><option value="local">A friend · On this device</option></select>
       <label class="field-label" for="play-color">Your pieces</label><select id="play-color"><option value="w">White · Move first</option><option value="b">Black · Move second</option></select>
-      <div id="difficulty-field">
-        <label class="field-label difficulty-label" for="difficulty">Computer difficulty <output id="difficulty-value" for="difficulty">35 / 100</output></label>
-        <input id="difficulty" type="range" min="1" max="100" step="1" value="35">
-        <div class="range-labels"><span>1 · Gentler</span><span>100 · Strongest</span></div>
-        <p class="dialog-copy">Scales Stockfish's skill and thinking time. Levels are not Elo ratings.</p>
+      <div id="engine-fields">
+        <label class="field-label" for="engine-preset">Difficulty</label>
+        <select id="engine-preset"><option value="default" selected>Default</option><option value="advanced">Advanced · Stockfish options</option></select>
+        <p class="dialog-copy" id="default-description">Uses Stockfish's lowest supported rating target (1320 Elo). It can still be challenging.</p>
+        <div id="stockfish-options" hidden>
+        <div class="engine-grid">
+          <div><label class="field-label" for="engine-skill">Skill Level (0–20)</label><input id="engine-skill" type="number" min="0" max="20" step="1" value="0" required></div>
+          <div><label class="field-label" for="engine-time">Search time (ms)</label><input id="engine-time" type="number" min="100" max="5000" step="1" value="600" required></div>
+        </div>
+        <label class="engine-checkbox"><input id="engine-limit" type="checkbox" checked> UCI_LimitStrength</label>
+        <label class="field-label" for="engine-elo">UCI_Elo (1320–3190)</label><input id="engine-elo" type="number" min="1320" max="3190" step="1" value="1320" required disabled>
+        <p class="dialog-copy">UCI_LimitStrength uses UCI_Elo instead of Skill Level. Elo targets are approximate. Even Skill Level 0 can be challenging. Search time is the per-move budget (100–5000 ms), not a rating.</p>
+        </div>
       </div>
       <p class="dialog-copy">Local two-player games share this screen. Online multiplayer is not included.</p>
-      <div class="dialog-actions"><button value="cancel" class="text-button">Keep playing</button><button value="start" class="primary-button">Let's play <span aria-hidden="true">↗</span></button></div>
+      <p class="notice" id="settings-error" role="alert" hidden></p>
+      <div class="dialog-actions"><button value="cancel" class="text-button" formnovalidate>Keep playing</button><button value="start" class="primary-button">Let's play <span aria-hidden="true">↗</span></button></div>
     </form>
   </dialog>
   <dialog id="promotion-dialog" aria-labelledby="promotion-title"><h2 id="promotion-title">A well-earned promotion.</h2><p class="dialog-copy">Choose your pawn's new piece.</p><div id="promotion-options" class="promotion-options"></div></dialog>
+  <dialog id="reset-dialog" aria-labelledby="reset-title">
+    <form method="dialog"><h2 id="reset-title">Try that turn again?</h2><p class="dialog-copy" id="reset-summary"></p><p class="dialog-copy">This replaces the rest of the game, including its saved moves. Cancel and download the PGN first if you want to keep the original.</p><div class="dialog-actions"><button value="cancel" class="text-button">Keep playing</button><button value="reset" class="primary-button">Reset position</button></div></form>
+  </dialog>
 </body>
 </html>

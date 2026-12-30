@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { Engine, difficultySettings, parseInfo, moveFromUci } from '../dist/engine.js';
+import { Engine, validateEngineSettings, defaultEngineSettings, parseInfo, moveFromUci } from '../dist/engine.js';
 import { Chess } from '../dist/game.js';
 
 function nativeWorker() {
@@ -24,17 +24,12 @@ function nativeWorker() {
   return worker;
 }
 
-test('difficulty covers all 100 settings with nondecreasing skill and distinct budgets', () => {
-  let previous = { skill: -1, time: -1 };
-  for (let level = 1; level <= 100; level++) {
-    const settings = difficultySettings(level);
-    assert.ok(settings.skill >= previous.skill);
-    assert.ok(settings.time > previous.time);
-    previous = settings;
+test('native strength settings validate exact Stockfish ranges and the search budget', () => {
+  assert.deepEqual(validateEngineSettings({ skill: 0, limitStrength: true, elo: 1320, time: 100 }), { skill: 0, limitStrength: true, elo: 1320, time: 100 });
+  assert.deepEqual(validateEngineSettings({ skill: 20, limitStrength: false, elo: 3190, time: 5000 }), { skill: 20, limitStrength: false, elo: 3190, time: 5000 });
+  for (const patch of [{ skill: -1 }, { skill: 21 }, { skill: 1.5 }, { elo: 1319 }, { elo: 3191 }, { limitStrength: 'true' }, { time: 99 }, { time: 5001 }]) {
+    assert.throws(() => validateEngineSettings({ ...defaultEngineSettings, ...patch }));
   }
-  assert.equal(difficultySettings(1).skill, 0);
-  assert.equal(difficultySettings(100).skill, 20);
-  for (const value of [0, 101, 1.5, NaN]) assert.throws(() => difficultySettings(value));
 });
 
 test('UCI parsing ignores bound-only and secondary lines and preserves promotion/mate', () => {
@@ -47,13 +42,24 @@ test('UCI parsing ignores bound-only and secondary lines and preserves promotion
 });
 
 test('real Stockfish returns a legal move and finds a mating move', async () => {
-  const engine = new Engine(nativeWorker);
+  const commands = [];
+  const engine = new Engine(() => {
+    const worker = nativeWorker();
+    const send = worker.postMessage;
+    worker.postMessage = (command) => { commands.push(command); send(command); };
+    return worker;
+  });
   try {
-    const ordinary = await engine.search(['e2e4'], { ...difficultySettings(1), depth: 12 });
+    const ordinary = await engine.search(['e2e4'], { skill: 0, limitStrength: true, elo: 1320, time: 100, depth: 12 });
+    assert.ok(commands.includes('setoption name Skill Level value 0'));
+    assert.ok(commands.includes('setoption name UCI_LimitStrength value true'));
+    assert.ok(commands.includes('setoption name UCI_Elo value 1320'));
     const game = new Chess();
     game.move('e4');
     assert.ok(game.move(moveFromUci(ordinary.move)));
     const mate = await engine.search(['f2f3', 'e7e5', 'g2g4'], { time: 150, depth: 14 });
+    assert.ok(commands.includes('setoption name UCI_LimitStrength value false'));
+    assert.ok(commands.includes('setoption name Skill Level value 20'));
     assert.equal(mate.move, 'd8h4');
     assert.equal(mate.score.type, 'mate');
   } finally {

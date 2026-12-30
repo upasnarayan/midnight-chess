@@ -1,14 +1,14 @@
 import { Chess, restoreGame, describeGame, latestMoves, animationPieces } from './game.js';
 import { pieceSVG, pieceNames } from './pieces.js';
-import { Engine, difficultySettings, uciMove, moveFromUci } from './engine.js';
-import { analyzeGame, gameTimeline, moveLabel, formatScore } from './analysis.js';
+import { Engine, defaultEngineSettings, validateEngineSettings, uciMove, moveFromUci } from './engine.js';
+import { suggestMove, findLastMistake, positionBefore, moveLabel } from './analysis.js';
 
 const $ = (id) => document.getElementById(id);
 const storageKey = 'midnight-chess-v1';
 let game = new Chess();
 let mode = 'computer';
 let human = 'w';
-let difficulty = 35;
+let engineSettings = { ...defaultEngineSettings };
 let flipped = false;
 let selected = null;
 let pendingPromotion = null;
@@ -18,7 +18,9 @@ let thinking = false;
 let computerFailed = false;
 let computerGeneration = 0;
 let playEngine = new Engine();
-let review = null;
+let assistance = null;
+let suggestion = null;
+let pendingReset = null;
 let focusSquare = 'e2';
 let renderedBoard = null;
 let cancelPieceAnimation = () => {};
@@ -33,7 +35,7 @@ function notify(message, kind = 'general') {
 
 try {
   const saved = localStorage.getItem(storageKey);
-  if (saved) ({ game, mode, human, flipped, difficulty } = restoreGame(JSON.parse(saved)));
+  if (saved) ({ game, mode, human, flipped, engineSettings } = restoreGame(JSON.parse(saved)));
 } catch (error) {
   console.warn('Unable to restore the saved chess game:', error);
   notify('Your saved game could not be loaded. A fresh board is ready; starting a new game will replace the old save.');
@@ -41,7 +43,7 @@ try {
 
 function save() {
   try {
-    localStorage.setItem(storageKey, JSON.stringify({ mode, human, flipped, difficulty, moves: game.history() }));
+    localStorage.setItem(storageKey, JSON.stringify({ mode, human, flipped, engineSettings, moves: game.history() }));
   } catch (error) {
     if (!storageFailed) {
       console.warn('Unable to save the chess game:', error);
@@ -56,18 +58,18 @@ function isComputerTurn() {
 }
 
 function renderBoard() {
-  const shown = review?.board || game;
+  const shown = game;
   const board = $('board');
   const hadFocus = board.contains(document.activeElement);
   const active = hadFocus ? document.activeElement.dataset.square : focusSquare;
   const ranks = flipped ? [1, 2, 3, 4, 5, 6, 7, 8] : [8, 7, 6, 5, 4, 3, 2, 1];
   const orderedFiles = flipped ? [...files].reverse() : [...files];
-  const legal = selected && !review ? shown.moves({ square: selected, verbose: true }) : [];
+  const legal = selected ? shown.moves({ square: selected, verbose: true }) : [];
   const history = shown.history({ verbose: true });
   const last = history.at(-1);
   const latest = latestMoves(history);
   const fen = shown.fen();
-  const key = `${fen}|${history.map((move) => move.lan).join(',')}|${selected}|${focusSquare}|${flipped}|${$('hints').checked}|${Boolean(review)}`;
+  const key = `${fen}|${history.map((move) => move.lan).join(',')}|${selected}|${focusSquare}|${flipped}|${$('hints').checked}|${suggestion?.from}|${suggestion?.to}`;
   if (renderedBoard?.key === key) return;
   const previous = renderedBoard;
   cancelPieceAnimation();
@@ -80,7 +82,6 @@ function renderBoard() {
       const button = document.createElement('button');
       button.type = 'button';
       button.className = `square${(files.indexOf(file) + rank) % 2 === 1 ? ' dark' : ''}`;
-      if (review) button.classList.add('review-square');
       button.dataset.square = square;
       button.tabIndex = square === active ? 0 : -1;
       const trail = [last, latest.w, latest.b].find((move) => move && [move.from, move.to].includes(square));
@@ -89,6 +90,10 @@ function renderBoard() {
       if (trail) {
         button.classList.add(`last-${trail.color}`);
         if (square === trail.to) button.classList.add('last-destination');
+      }
+      if (suggestion && [suggestion.from, suggestion.to].includes(square)) {
+        button.classList.add('suggested-square');
+        button.setAttribute('aria-description', `Suggested move ${suggestion.from} to ${suggestion.to}: ${suggestion.san}`);
       }
       if (selected === square) button.classList.add('selected');
       if (shown.isCheck() && piece?.type === 'k' && piece.color === shown.turn()) button.classList.add('check');
@@ -168,7 +173,7 @@ window.addEventListener('resize', () => cancelPieceAnimation());
 matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', () => cancelPieceAnimation());
 
 function renderHistory() {
-  const moves = (review?.board || game).history();
+  const moves = game.history();
   const container = $('history');
   if (moves.length === 0) {
     container.innerHTML = '<div class="empty-history"><span aria-hidden="true">♞</span><strong>Every game starts with a move.</strong><p>Your story unfolds here.</p></div>';
@@ -192,17 +197,17 @@ function renderHistory() {
   const turns = Math.ceil(moves.length / 2);
   $('move-count').textContent = `${turns} ${turns === 1 ? 'move' : 'moves'}`;
   $('download').disabled = game.history().length === 0;
-  $('undo').disabled = Boolean(review) || moves.length === 0 || (mode === 'computer' && human === 'b' && moves.length === 1);
+  $('undo').disabled = moves.length === 0 || (mode === 'computer' && human === 'b' && moves.length === 1);
 }
 
 function renderPlayers() {
   const topColor = flipped ? 'w' : 'b';
-  const history = (review?.board || game).history({ verbose: true });
+  const history = game.history({ verbose: true });
   const latest = latestMoves(history);
   for (const [position, color] of [['top', topColor], ['bottom', topColor === 'w' ? 'b' : 'w']]) {
     const computer = mode === 'computer' && color !== human;
     $(`${position}-name`).textContent = mode === 'local' ? `${colorName(color)} player` : computer ? 'Midnight computer' : 'You';
-    $(`${position}-detail`).textContent = `${colorName(color)} pieces${computer ? ` · Level ${difficulty} / 100` : ''}`;
+    $(`${position}-detail`).textContent = `${colorName(color)} pieces${computer ? ` · ${engineSettings.limitStrength ? `UCI_Elo ${engineSettings.elo}` : `Skill Level ${engineSettings.skill}`}` : ''}`;
     $(`${position}-tag`).textContent = computer ? 'COMPUTER' : colorName(color).toUpperCase();
     $(`${position}-avatar`).textContent = color === 'w' ? '♙' : '♟';
     const last = $(`${position}-last`);
@@ -214,20 +219,21 @@ function renderPlayers() {
 }
 
 function render() {
-  document.body.classList.toggle('reviewing', Boolean(review));
   renderHistory();
   renderPlayers();
-  const shown = review?.board || game;
+  const shown = game;
   const status = describeGame(shown);
-  $('status').textContent = review ? `Review · ${status.title}` : thinking ? 'Computer is thinking…' : status.title;
-  $('status-detail').textContent = review ? 'Use the learning menu to explore each position.' : thinking ? `Stockfish · Difficulty ${difficulty} / 100` : status.detail;
+  $('status').textContent = thinking ? 'Computer is thinking…' : status.title;
+  $('status-detail').textContent = thinking ? `Stockfish · ${engineSettings.time} ms per move` : status.detail;
   $('turn-piece').textContent = shown.turn() === 'w' ? '♙' : '♟';
   $('turn-dot').hidden = shown.isGameOver();
   $('mode-badge').textContent = mode === 'computer' ? 'VS COMPUTER' : 'LOCAL TWO-PLAYER';
   $('engine-retry').hidden = !computerFailed;
-  $('review-open').hidden = !game.isGameOver() || Boolean(review);
-  $('review-panel').hidden = !review;
-  if (review) renderReview();
+  $('suggest-move').disabled = Boolean(assistance) || game.isGameOver() || isComputerTurn() || Boolean(pendingPromotion);
+  const learner = mode === 'computer' ? human : $('coach-color').value;
+  $('reset-good').disabled = Boolean(assistance) || thinking || !game.history({ verbose: true }).some((move) => move.color === learner);
+  $('coach-cancel').hidden = !assistance;
+  $('coach-color').disabled = mode === 'computer' || Boolean(assistance);
   renderBoard();
 }
 
@@ -252,8 +258,9 @@ function scheduleComputer() {
   computerTimer = setTimeout(async () => {
     computerTimer = null;
     try {
-      const result = await playEngine.search(game.history({ verbose: true }).map(uciMove), difficultySettings(difficulty));
+      const result = await playEngine.search(game.history({ verbose: true }).map(uciMove), engineSettings);
       if (generation !== computerGeneration) return;
+      cancelAssistance();
       game.move(moveFromUci(result.move));
       thinking = false;
       save();
@@ -271,6 +278,7 @@ function scheduleComputer() {
 }
 
 function makeMove(move) {
+  cancelAssistance();
   game.move(move);
   selected = null;
   pendingPromotion = null;
@@ -280,7 +288,7 @@ function makeMove(move) {
 }
 
 function selectSquare(square) {
-  if (review || game.isGameOver() || isComputerTurn() || pendingPromotion) return;
+  if (game.isGameOver() || isComputerTurn() || pendingPromotion) return;
   focusSquare = square;
   if (selected === square) {
     selected = null;
@@ -304,6 +312,7 @@ function selectSquare(square) {
           $('promotion-options').append(button);
         }
         $('promotion-dialog').showModal();
+        render();
         return;
       }
       makeMove({ from: selected, to: square });
@@ -324,7 +333,7 @@ $('board').addEventListener('keydown', (event) => {
   const directions = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] };
   if (event.key === 'Escape') {
     selected = null;
-    renderBoard();
+    render();
     return;
   }
   if (!directions[event.key]) return;
@@ -344,7 +353,7 @@ $('board').addEventListener('keydown', (event) => {
 $('promotion-dialog').addEventListener('close', () => {
   pendingPromotion = null;
   selected = null;
-  renderBoard();
+  render();
   $('board').querySelector(`[data-square="${focusSquare}"]`)?.focus({ preventScroll: true });
 });
 $('hints').addEventListener('change', renderBoard);
@@ -354,8 +363,9 @@ $('flip').addEventListener('click', () => {
   render();
 });
 $('undo').addEventListener('click', () => {
-  if (review) return;
+  cancelAssistance();
   cancelComputer();
+  computerFailed = false;
   game.undo();
   if (mode === 'computer' && game.turn() !== human && game.history().length) game.undo();
   selected = null;
@@ -367,29 +377,67 @@ $('new-game').addEventListener('click', () => {
   $('game-mode').value = mode;
   $('play-color').value = human;
   $('play-color').disabled = mode === 'local';
-  $('difficulty').value = difficulty;
-  $('difficulty-value').textContent = `${difficulty} / 100`;
-  $('difficulty-field').hidden = mode === 'local';
+  $('engine-skill').value = engineSettings.skill;
+  $('engine-time').value = engineSettings.time;
+  $('engine-limit').checked = engineSettings.limitStrength;
+  $('engine-elo').value = engineSettings.elo;
+  $('engine-preset').value = 'default';
+  $('settings-error').hidden = true;
+  updateEngineFields();
   $('new-dialog').returnValue = '';
   $('new-dialog').showModal();
 });
 $('game-mode').addEventListener('change', () => {
   $('play-color').disabled = $('game-mode').value === 'local';
-  $('difficulty-field').hidden = $('game-mode').value === 'local';
+  updateEngineFields();
 });
-$('difficulty').addEventListener('input', () => {
-  $('difficulty-value').textContent = `${$('difficulty').value} / 100`;
+function updateEngineFields() {
+  const local = $('game-mode').value === 'local';
+  const advanced = !local && $('engine-preset').value === 'advanced';
+  $('engine-fields').hidden = local;
+  $('engine-preset').disabled = local;
+  $('stockfish-options').hidden = !advanced;
+  $('default-description').hidden = advanced;
+  $('engine-limit').disabled = !advanced;
+  $('engine-time').disabled = !advanced;
+  $('engine-skill').disabled = !advanced || $('engine-limit').checked;
+  $('engine-elo').disabled = !advanced || !$('engine-limit').checked;
+}
+$('engine-limit').addEventListener('change', updateEngineFields);
+$('engine-preset').addEventListener('change', updateEngineFields);
+function readEngineSettings() {
+  if ($('game-mode').value === 'local') return { ...engineSettings };
+  if ($('engine-preset').value === 'default') return { ...defaultEngineSettings };
+  const limitStrength = $('engine-limit').checked;
+  return validateEngineSettings({
+    skill: limitStrength ? engineSettings.skill : Number($('engine-skill').value),
+    time: Number($('engine-time').value),
+    limitStrength,
+    elo: limitStrength ? Number($('engine-elo').value) : engineSettings.elo
+  });
+}
+$('new-form').addEventListener('submit', (event) => {
+  if (event.submitter?.value !== 'start') return;
+  try {
+    readEngineSettings();
+  } catch (error) {
+    event.preventDefault();
+    console.error('Invalid game settings:', error);
+    $('settings-error').textContent = 'Use Skill Level 0–20, UCI_Elo 1320–3190, and a search time of 100–5000 ms.';
+    $('settings-error').hidden = false;
+  }
 });
 $('new-dialog').addEventListener('close', () => {
   if ($('new-dialog').returnValue !== 'start') return;
   cancelComputer();
   cancelPieceAnimation();
   renderedBoard = null;
-  closeReview();
+  cancelAssistance();
   game = new Chess();
   mode = $('game-mode').value;
   human = $('play-color').value;
-  difficulty = Number($('difficulty').value);
+  $('coach-color').value = mode === 'computer' ? human : 'w';
+  engineSettings = readEngineSettings();
   computerFailed = false;
   flipped = mode === 'computer' && human === 'b';
   selected = null;
@@ -400,126 +448,92 @@ $('new-dialog').addEventListener('close', () => {
 });
 $('engine-retry').addEventListener('click', scheduleComputer);
 
-function activeFrames() {
-  return review.line === 'variation' ? review.variation : review.actual;
+function cancelAssistance(message = 'Need a hand? Ask for a move suggestion.') {
+  assistance?.controller.abort();
+  assistance?.engine.dispose();
+  assistance = null;
+  suggestion = null;
+  pendingReset = null;
+  $('coach-message').textContent = message;
 }
 
-function jumpToPosition(cursor) {
-  const frames = activeFrames();
-  const first = review.line === 'variation' ? review.result.index : 0;
-  review.cursor = Math.max(first, Math.min(frames.length - 1, cursor));
-  review.board = new Chess();
-  for (const frame of frames.slice(1, review.cursor + 1)) review.board.move(moveFromUci(frame.uci));
+async function requestAssistance(kind) {
+  if (assistance || thinking || (kind === 'hint' && (game.isGameOver() || isComputerTurn()))) return;
+  const task = { engine: new Engine(), controller: new AbortController(), fen: game.fen() };
+  assistance = task;
+  suggestion = null;
+  selected = null;
+  const learner = mode === 'computer' ? human : $('coach-color').value;
+  $('coach-message').textContent = kind === 'hint' ? 'Finding a strong move for this position…' : 'Looking for your most recent significant mistake…';
   render();
-}
-
-function renderReview() {
-  const frames = activeFrames();
-  const first = review.line === 'variation' ? review.result.index : 0;
-  const cursor = review.cursor;
-  $('review-line').value = review.line;
-  $('variation-option').disabled = !review.variation;
-  $('review-first').disabled = $('review-back').disabled = cursor === first;
-  $('review-last').disabled = $('review-next').disabled = cursor === frames.length - 1;
-  $('review-position').textContent = `${cursor - first} / ${frames.length - 1 - first}`;
-  $('review-analyze').disabled = review.busy;
-  $('review-analyze').textContent = review.busy ? 'Analyzing…' : 'Analyze again';
-  const fragment = document.createDocumentFragment();
-  const initial = document.createElement('button');
-  initial.type = 'button';
-  initial.textContent = first ? 'Before the turn' : 'Starting board';
-  initial.setAttribute('aria-current', cursor === first ? 'step' : 'false');
-  initial.addEventListener('click', () => jumpToPosition(first));
-  fragment.append(initial);
-  for (let i = first + 1; i < frames.length; i++) {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.textContent = moveLabel(i, frames[i].san);
-    button.setAttribute('aria-current', cursor === i ? 'step' : 'false');
-    button.addEventListener('click', () => jumpToPosition(i));
-    fragment.append(button);
-  }
-  $('review-steps').replaceChildren(fragment);
-}
-
-function closeReview() {
-  review?.analysis?.controller.abort();
-  review?.analysis?.engine.dispose();
-  review = null;
-}
-
-async function runAnalysis() {
-  const session = review;
-  session.analysis?.controller.abort();
-  session.analysis?.engine.dispose();
-  const task = { engine: new Engine(), controller: new AbortController() };
-  session.analysis = task;
-  session.busy = true;
-  session.result = null;
-  session.variation = null;
-  session.line = 'actual';
-  $('review-explanation').textContent = '';
-  $('review-progress').textContent = 'Loading Stockfish and reviewing your latest turns first…';
-  jumpToPosition(session.actual.length - 1);
   try {
-    const result = await analyzeGame(game, $('review-color').value, task.engine, {
+    const options = {
       signal: task.controller.signal,
       onProgress: (text) => {
-        if (review === session && session.analysis === task) $('review-progress').textContent = text;
+        if (assistance === task) $('coach-message').textContent = text;
       }
-    });
-    if (review !== session || session.analysis !== task) return;
-    session.result = result;
-    if (result.kind === 'none') {
-      $('review-progress').textContent = 'No clear missed winning chance found.';
-      $('review-explanation').textContent = 'At this search depth, Stockfish did not find a different move improving your evaluation by at least one pawn. This does not prove that no winning line exists. You can still step through the game as played.';
+    };
+    const result = kind === 'hint'
+      ? await suggestMove(game, task.engine, options)
+      : await findLastMistake(game, learner, task.engine, options);
+    if (assistance !== task || task.fen !== game.fen()) return;
+    if (kind === 'hint') {
+      suggestion = result;
+      $('coach-message').textContent = `${colorName(game.turn())}: try ${result.san} (${result.from} → ${result.to}). Stockfish's best move found at depth ${result.depth}; play it yourself or choose another.`;
+      focusSquare = result.from;
+    } else if (result) {
+      pendingReset = { ...result, fen: task.fen };
+      $('reset-summary').textContent = `Return to just before ${moveLabel(result.index + 1, result.played)}. Stockfish preferred ${result.suggested}. You'll be able to play a different move from that position.`;
+      $('reset-dialog').returnValue = '';
+      $('reset-dialog').showModal();
+      $('coach-message').textContent = `A retry is available before ${moveLabel(result.index + 1, result.played)}. Confirm to return there.`;
     } else {
-      session.variation = gameTimeline([...result.prefix, ...result.line]);
-      session.line = 'variation';
-      const recommended = session.variation[result.index + 1].san;
-      $('review-progress').textContent = result.kind === 'winning' ? 'Latest missed winning chance found.' : 'No missed win found · A learning opportunity';
-      $('review-explanation').textContent = `${moveLabel(result.index + 1, result.played)} was played. Try ${recommended} instead. From ${colorName($('review-color').value)}'s perspective, Stockfish evaluated the alternative as ${formatScore(result.before.score)}, versus ${formatScore(result.after.score)} after the actual move (search depth ${result.before.depth}). ${result.kind === 'winning' ? 'This was the latest turn found where an estimated winning advantage was lost.' : 'This is the largest improvement found, not a demonstrated winning line.'} Step forward to explore the suggested replies. The line may end before the game is decided.`;
-      jumpToPosition(result.index);
+      $('coach-message').textContent = 'No significant mistake found at this search depth. Your game has not changed.';
     }
   } catch (error) {
-    if (error.name === 'AbortError' || review !== session || session.analysis !== task) return;
-    console.error('Game review failed:', error);
-    $('review-progress').textContent = 'Analysis could not finish.';
-    $('review-explanation').textContent = `${error.message} You can retry analysis or explore the game as played.`;
+    if (error.name === 'AbortError' || assistance !== task) return;
+    console.error('Move assistance failed:', error);
+    $('coach-message').textContent = `${error.message} Your game has not changed. You can retry.`;
   } finally {
     task.engine.dispose();
-    if (review === session && session.analysis === task) {
-      session.busy = false;
-      renderReview();
+    if (assistance === task) {
+      assistance = null;
+      render();
     }
   }
 }
 
-$('review-open').addEventListener('click', () => {
-  if (!game.isGameOver()) return;
-  const actual = gameTimeline(game.history());
-  review = { actual, variation: null, line: 'actual', cursor: actual.length - 1, board: game, result: null, busy: false, analysis: null };
+$('suggest-move').addEventListener('click', () => requestAssistance('hint'));
+$('reset-good').addEventListener('click', () => requestAssistance('reset'));
+$('coach-cancel').addEventListener('click', () => {
+  cancelAssistance('Search cancelled. Your game has not changed.');
+  render();
+});
+$('coach-color').addEventListener('change', () => {
+  cancelAssistance();
+  render();
+});
+$('reset-dialog').addEventListener('close', () => {
+  const reset = pendingReset;
+  pendingReset = null;
+  if ($('reset-dialog').returnValue !== 'reset' || !reset || reset.fen !== game.fen()) {
+    $('coach-message').textContent = 'Reset cancelled. Your game has not changed.';
+    return;
+  }
+  cancelComputer();
+  cancelAssistance();
+  cancelPieceAnimation();
+  renderedBoard = null;
+  game = positionBefore(game, reset.index);
+  const recommended = moveFromUci(reset.move);
+  suggestion = { ...recommended, san: reset.suggested };
   selected = null;
-  $('review-color').value = mode === 'computer' ? human : 'w';
-  $('review-color').disabled = mode === 'computer';
+  computerFailed = false;
+  focusSquare = recommended.from;
+  save();
+  $('coach-message').textContent = `Back before ${moveLabel(reset.index + 1, reset.played)}. Try ${reset.suggested} instead, or make your own move.`;
   render();
-  $('review-line').focus({ preventScroll: true });
-  runAnalysis();
-});
-$('review-color').addEventListener('change', runAnalysis);
-$('review-analyze').addEventListener('click', runAnalysis);
-$('review-line').addEventListener('change', () => {
-  review.line = $('review-line').value;
-  jumpToPosition(review.line === 'variation' ? review.result.index : 0);
-});
-$('review-first').addEventListener('click', () => jumpToPosition(review.line === 'variation' ? review.result.index : 0));
-$('review-back').addEventListener('click', () => jumpToPosition(review.cursor - 1));
-$('review-next').addEventListener('click', () => jumpToPosition(review.cursor + 1));
-$('review-last').addEventListener('click', () => jumpToPosition(activeFrames().length - 1));
-$('review-close').addEventListener('click', () => {
-  closeReview();
-  render();
-  $('review-open').focus({ preventScroll: true });
+  $('board').querySelector(`[data-square="${focusSquare}"]`)?.focus({ preventScroll: true });
 });
 $('download').addEventListener('click', () => {
   const result = game.isCheckmate() ? (game.turn() === 'w' ? '0-1' : '1-0') : game.isDraw() ? '1/2-1/2' : '*';
@@ -532,5 +546,6 @@ $('download').addEventListener('click', () => {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 });
 
+$('coach-color').value = mode === 'computer' ? human : 'w';
 render();
 scheduleComputer();

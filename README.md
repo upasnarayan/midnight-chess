@@ -2,33 +2,43 @@
 
 A quiet corner of the chess world: a responsive, dark-mode chess game with no accounts, ads, or backend.
 
-**Public site once Pages is enabled:** https://upasnarayan.github.io/midnight-chess/
+**Play:** https://upasnarayan.github.io/midnight-chess/
 
 ## Features
 
-- Play Stockfish as White or Black, with computer difficulty from **1 to 100**.
+- Play Stockfish as White or Black, with native **Skill Level**, **UCI_LimitStrength**, and **UCI_Elo** controls.
 - Play a friend on the same device. Remote online multiplayer is not included.
 - Complete legal chess moves, including castling, en passant, and a choice of all four promotions.
 - Check, checkmate, stalemate, insufficient material, repetition, and fifty-move draw detection.
 - Legal-move hints, last-move highlights, captured pieces, move history, undo, and board flipping.
-- Animated piece movement (including castling and replay), with separate gold/blue trails for White's and Black's latest moves. Destination squares are outlined, and player labels show each move's origin and destination. Reduced-motion preferences disable animations.
+- Animated piece movement (including castling and undo), with separate gold/blue trails for White's and Black's latest moves. Destination squares are outlined, and player labels show each move's origin and destination. Reduced-motion preferences disable animations.
 - Automatic game recovery using browser local storage and PGN downloads.
-- Post-game learning: find a missed winning chance or a useful improvement, then explore actual and suggested moves using first/back/forward/last buttons or clickable move labels.
+- **Suggest move:** see Stockfish's best move found for the current position, highlighted in purple without playing it automatically.
+- **Reset to last good move:** confirm a rewind to before your latest significant mistake, then play again from that position.
 - Keyboard controls: Tab into the board, arrow keys to navigate, Enter/Space to select a piece or destination, and Escape to deselect.
 
 The rules library automatically ends games on threefold repetition and the fifty-move rule, rather than requiring a tournament-style draw claim. No chess clocks are used.
 
-## Difficulty and learning
+## Difficulty and move assistance
 
-Choose **New game** to set difficulty. The 100 levels map to Stockfish skill 0–20 and distinct thinking budgets of 100–1500 milliseconds per move. These are relative settings, not Elo ratings or a promise that every adjacent level is measurably stronger.
+Choose **New game → Difficulty**. **Default** is initially selected in the new-game menu: it uses Stockfish's lowest supported rating target, UCI_Elo 1320 with UCI_LimitStrength enabled, and a 600 ms per-move budget. It is not a custom beginner engine. Existing games retain their saved settings; choosing Advanced restores their active settings in the form.
 
-After a game ends, select **Learn from this game**. In a computer game, analysis uses your color; in a local game, choose which side to learn as. The reviewer searches your turns from latest to earliest. A missed winning chance means an engine estimate of at least +2 pawns before your move, below +2 afterward, with at least a one-pawn loss. If none qualifies, it shows the largest improvement of at least one pawn, or explicitly reports that none was found.
+Select **Advanced · Stockfish options** to configure the engine directly:
 
-The learning menu switches between **Game as played** and **Suggested continuation**. Back/forward controls update the board, move history, and captured pieces without changing your actual game or saved result. Suggestions contain up to 16 half-moves, stopping earlier if the game ends. Scores are from the selected learner's perspective.
+- **Skill Level:** Stockfish's native 0–20 setting.
+- **UCI_LimitStrength:** enable Stockfish's rating-target mode, which overrides Skill Level.
+- **UCI_Elo:** the native rating target, 1320–3190 in this engine build; active only with UCI_LimitStrength.
+- **Search time (ms):** per-move search budget, 100–5000 milliseconds, independent of the strength setting.
 
-The desktop page allocates the screen height between the header, game workspace, and footer, with the board sized to the workspace that remains. On wide screens, review reflows into three columns: board, game/history, and learning. Smaller screens prioritize the board and learning panel instead of stacking review below history. Replay controls stay outside the scrolling explanation so you can navigate while keeping the board in view. Move history and long analysis remain independently scrollable.
+The old 1–100 scale is removed. Existing saves migrate to the same skill and search time they previously used. Even Skill Level 0 can be challenging, and Elo targets are approximate rather than guaranteed ratings. These are Stockfish's strength controls, not a bespoke beginner mode.
 
-Analysis uses full skill, up to 250 ms and depth 18 per search, independently of opponent difficulty. It can take longer for long games; leaving review or starting a new game cancels it. Limited-depth evaluation is not proof of a forced win, and a suggested continuation is not the only possible sequence. A positive evaluation indicates an estimated advantage; only an explicit mate score reports an engine-found mating line.
+Use **Suggest move** on your turn. It searches at full skill, up to 1000 ms and depth 20, independently of opponent difficulty. The suggested origin and destination are outlined in purple. The game is unchanged; play that move yourself or choose another. Suggestions clear when the position changes. A finite engine search finds a strong move, not a mathematically proven optimal move.
+
+Use **Reset to last good move** during your turn or after a game ends. It checks your moves from latest to earliest, looking for a move that lost at least one pawn (100 centipawns) of engine evaluation relative to the engine's preferred move. Each position search uses full skill, up to 300 ms and depth 18. In local two-player games, choose a side under **How reset works**; computer games use your color.
+
+Reset asks for confirmation before replacing later moves and the saved game. Download the PGN first if you want to keep the original. The restored position retains full move history, castling rights, en passant, and repetition information. You can play immediately, including after a defeat. If no qualifying mistake is found, the game stays unchanged. Reset does not guarantee a winning position.
+
+Move assistance replaces the old post-game learning/replay mode. Searches can be cancelled, and making a move, undoing, or starting a new game cancels stale assistance. The desktop layout keeps the board and player labels aligned, with one site header and no promotional intro. The board fits the available screen height; move history scrolls independently.
 
 ## Development
 
@@ -51,8 +61,6 @@ Initial activation requires a repository administrator:
 1. Open **Settings → Pages**, set the build source to **GitHub Actions**, and save if prompted.
 2. Open **Actions → Deploy to GitHub Pages → Run workflow** on `main`.
 3. After deployment succeeds, visit the public site URL above.
-
-The session token used to create the repository could write repository contents but could not enable Pages (GitHub returned HTTP 403). The site is not live until the activation above is completed.
 
 Games run entirely in each visitor's browser. No server, API key, or login is required. Saved games stay in that browser; they do not sync across devices.
 

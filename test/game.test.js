@@ -9,10 +9,16 @@ test('checkmate is described with the winning side', () => {
   assert.equal(describeGame(game).title, 'Black wins!');
 });
 
-test('difficulty persists and old saved games receive a compatible default', () => {
+test('native engine settings persist and legacy difficulty saves migrate without changing strength', () => {
   const data = { moves: ['e4'], mode: 'computer', human: 'b', flipped: true };
-  assert.equal(restoreGame(data).difficulty, 35);
-  assert.equal(restoreGame({ ...data, difficulty: 100 }).difficulty, 100);
+  assert.equal(restoreGame(data).engineSettings.skill, 0);
+  assert.equal(restoreGame(data).engineSettings.limitStrength, true);
+  assert.equal(restoreGame({ ...data, difficulty: 100 }).engineSettings.skill, 20);
+  assert.equal(restoreGame({ ...data, difficulty: 1 }).engineSettings.time, 100);
+  assert.equal(restoreGame({ ...data, difficulty: 1 }).engineSettings.limitStrength, false);
+  const settings = { skill: 3, limitStrength: true, elo: 1500, time: 750 };
+  assert.deepEqual(restoreGame({ ...data, engineSettings: settings }).engineSettings, settings);
+  assert.throws(() => restoreGame({ ...data, engineSettings: { ...settings, elo: 500 } }));
   for (const difficulty of [0, 101, 2.5, '50']) {
     assert.throws(() => restoreGame({ ...data, difficulty }));
   }

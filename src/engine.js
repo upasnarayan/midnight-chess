@@ -1,9 +1,12 @@
-export function difficultySettings(level) {
-  if (!Number.isInteger(level) || level < 1 || level > 100) throw new RangeError('Difficulty must be an integer from 1 to 100');
-  return {
-    skill: Math.round((level - 1) * 20 / 99),
-    time: Math.round(100 + (level - 1) * 1400 / 99)
-  };
+export const defaultEngineSettings = Object.freeze({ skill: 0, limitStrength: true, elo: 1320, time: 600 });
+
+export function validateEngineSettings(settings) {
+  if (!settings || !Number.isInteger(settings.skill) || settings.skill < 0 || settings.skill > 20 ||
+      typeof settings.limitStrength !== 'boolean' || !Number.isInteger(settings.elo) || settings.elo < 1320 || settings.elo > 3190 ||
+      !Number.isInteger(settings.time) || settings.time < 100 || settings.time > 5000) {
+    throw new RangeError('Invalid Stockfish settings');
+  }
+  return { skill: settings.skill, limitStrength: settings.limitStrength, elo: settings.elo, time: settings.time };
 }
 
 export function parseInfo(line) {
@@ -77,13 +80,14 @@ export class Engine {
     return this.ready;
   }
 
-  async search(moves, { skill = 20, time = 300, depth = 18 } = {}) {
+  async search(moves, { skill = 20, time = 300, depth = 18, limitStrength = false, elo = 1320 } = {}) {
     if (this.busy) throw new Error('An engine search is already running');
     this.busy = true;
     try {
       await this.initialize();
       this.worker.postMessage(`setoption name Skill Level value ${skill}`);
-      this.worker.postMessage('setoption name UCI_LimitStrength value false');
+      this.worker.postMessage(`setoption name UCI_LimitStrength value ${limitStrength}`);
+      if (limitStrength) this.worker.postMessage(`setoption name UCI_Elo value ${elo}`);
       this.worker.postMessage(`position startpos${moves.length ? ` moves ${moves.join(' ')}` : ''}`);
       let info = null;
       const result = this.waitFor((line) => {
