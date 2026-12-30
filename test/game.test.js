@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Chess, restoreGame, describeGame } from '../dist/game.js';
+import { Chess, restoreGame, describeGame, latestMoves, animationPieces } from '../dist/game.js';
 
 test('checkmate is described with the winning side', () => {
   const game = new Chess();
@@ -56,4 +56,34 @@ test('promotion offers all four options and castling moves both king and rook', 
   for (const move of ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Nf6', 'O-O']) castling.move(move);
   assert.equal(castling.get('g1').type, 'k');
   assert.equal(castling.get('f1').type, 'r');
+});
+
+test('both sides keep their latest move trails as play advances and is undone', () => {
+  const game = new Chess();
+  assert.deepEqual(latestMoves(game.history({ verbose: true })), { w: null, b: null });
+  for (const move of ['e4', 'd5', 'exd5']) game.move(move);
+  let latest = latestMoves(game.history({ verbose: true }));
+  assert.equal(latest.w.san, 'exd5');
+  assert.equal(latest.b.san, 'd5');
+  game.undo();
+  latest = latestMoves(game.history({ verbose: true }));
+  assert.equal(latest.w.san, 'e4');
+  assert.equal(latest.b.san, 'd5');
+});
+
+test('animation paths include castling rooks and reverse promotions correctly', () => {
+  const castling = new Chess('r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1');
+  const kingSide = castling.move('O-O');
+  assert.deepEqual(animationPieces(kingSide), [
+    { from: 'e1', to: 'g1', type: 'k', color: 'w' },
+    { from: 'h1', to: 'f1', type: 'r', color: 'w' }
+  ]);
+  const queenSide = castling.move('O-O-O');
+  assert.deepEqual(animationPieces(queenSide, true), [
+    { from: 'c8', to: 'e8', type: 'k', color: 'b' },
+    { from: 'd8', to: 'a8', type: 'r', color: 'b' }
+  ]);
+  const promotion = new Chess('7k/P7/8/8/8/8/8/7K w - - 0 1').move('a8=N');
+  assert.equal(animationPieces(promotion)[0].type, 'p');
+  assert.deepEqual(animationPieces(promotion, true)[0], { from: 'a8', to: 'a7', type: 'n', color: 'w' });
 });

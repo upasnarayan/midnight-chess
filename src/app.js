@@ -1,4 +1,4 @@
-import { Chess, restoreGame, describeGame } from './game.js';
+import { Chess, restoreGame, describeGame, latestMoves, animationPieces } from './game.js';
 import { pieceSVG, pieceNames } from './pieces.js';
 import { Engine, difficultySettings, uciMove, moveFromUci } from './engine.js';
 import { analyzeGame, gameTimeline, moveLabel, formatScore } from './analysis.js';
@@ -20,6 +20,8 @@ let computerGeneration = 0;
 let playEngine = new Engine();
 let review = null;
 let focusSquare = 'e2';
+let renderedBoard = null;
+let cancelPieceAnimation = () => {};
 const files = 'abcdefgh';
 const colorName = (color) => color === 'w' ? 'White' : 'Black';
 
@@ -63,6 +65,12 @@ function renderBoard() {
   const legal = selected && !review ? shown.moves({ square: selected, verbose: true }) : [];
   const history = shown.history({ verbose: true });
   const last = history.at(-1);
+  const latest = latestMoves(history);
+  const fen = shown.fen();
+  const key = `${fen}|${history.map((move) => move.lan).join(',')}|${selected}|${focusSquare}|${flipped}|${$('hints').checked}|${Boolean(review)}`;
+  if (renderedBoard?.key === key) return;
+  const previous = renderedBoard;
+  cancelPieceAnimation();
   const fragment = document.createDocumentFragment();
   for (const [row, rank] of ranks.entries()) {
     for (const [col, file] of orderedFiles.entries()) {
@@ -75,9 +83,13 @@ function renderBoard() {
       if (review) button.classList.add('review-square');
       button.dataset.square = square;
       button.tabIndex = square === active ? 0 : -1;
-      button.setAttribute('aria-label', `${square}${piece ? `, ${colorName(piece.color)} ${pieceNames[piece.type]}` : ', empty'}${destination ? ', legal destination' : ''}`);
+      const trail = [last, latest.w, latest.b].find((move) => move && [move.from, move.to].includes(square));
+      button.setAttribute('aria-label', `${square}${piece ? `, ${colorName(piece.color)} ${pieceNames[piece.type]}` : ', empty'}${destination ? ', legal destination' : ''}${trail ? `, ${colorName(trail.color)}'s last move ${trail.from} to ${trail.to}` : ''}`);
       button.setAttribute('aria-pressed', String(selected === square));
-      if (last && [last.from, last.to].includes(square)) button.classList.add('last');
+      if (trail) {
+        button.classList.add(`last-${trail.color}`);
+        if (square === trail.to) button.classList.add('last-destination');
+      }
       if (selected === square) button.classList.add('selected');
       if (shown.isCheck() && piece?.type === 'k' && piece.color === shown.turn()) button.classList.add('check');
       if (piece) button.innerHTML = pieceSVG(piece.type, piece.color);
@@ -104,8 +116,56 @@ function renderBoard() {
     }
   }
   board.replaceChildren(fragment);
+  renderedBoard = { key, fen, last, flipped };
   if (hadFocus) board.querySelector(`[data-square="${active}"]`)?.focus({ preventScroll: true });
+  if (previous && previous.flipped === flipped && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const forward = last?.before === previous.fen;
+    const backward = previous.last?.before === fen && previous.last.after === previous.fen;
+    if (forward || backward) animatePieces(animationPieces(forward ? last : previous.last, backward));
+  }
 }
+
+function animatePieces(pieces) {
+  const frame = document.querySelector('.board-frame');
+  const origin = frame.getBoundingClientRect();
+  const cleanups = [];
+  for (const piece of pieces) {
+    const from = $('board').querySelector(`[data-square="${piece.from}"]`).getBoundingClientRect();
+    const destination = $('board').querySelector(`[data-square="${piece.to}"]`);
+    const to = destination.getBoundingClientRect();
+    const targetPiece = destination.querySelector('.piece');
+    const moving = document.createElement('span');
+    moving.className = 'moving-piece';
+    moving.setAttribute('aria-hidden', 'true');
+    moving.innerHTML = pieceSVG(piece.type, piece.color);
+    Object.assign(moving.style, {
+      left: `${to.left - origin.left - frame.clientLeft}px`,
+      top: `${to.top - origin.top - frame.clientTop}px`,
+      width: `${to.width}px`,
+      height: `${to.height}px`
+    });
+    if (targetPiece) targetPiece.style.visibility = 'hidden';
+    frame.append(moving);
+    const animation = moving.animate([
+      { transform: `translate(${from.left - to.left}px, ${from.top - to.top}px)` },
+      { transform: 'translate(0, 0)' }
+    ], { duration: 480, easing: 'cubic-bezier(.25,.7,.25,1)' });
+    const cleanup = () => {
+      moving.remove();
+      if (targetPiece) targetPiece.style.visibility = '';
+    };
+    animation.addEventListener('finish', cleanup, { once: true });
+    animation.addEventListener('cancel', cleanup, { once: true });
+    cleanups.push(() => { animation.cancel(); cleanup(); });
+  }
+  cancelPieceAnimation = () => {
+    for (const cleanup of cleanups) cleanup();
+    cancelPieceAnimation = () => {};
+  };
+}
+
+window.addEventListener('resize', () => cancelPieceAnimation());
+matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', () => cancelPieceAnimation());
 
 function renderHistory() {
   const moves = (review?.board || game).history();
@@ -137,20 +197,24 @@ function renderHistory() {
 
 function renderPlayers() {
   const topColor = flipped ? 'w' : 'b';
+  const history = (review?.board || game).history({ verbose: true });
+  const latest = latestMoves(history);
   for (const [position, color] of [['top', topColor], ['bottom', topColor === 'w' ? 'b' : 'w']]) {
     const computer = mode === 'computer' && color !== human;
     $(`${position}-name`).textContent = mode === 'local' ? `${colorName(color)} player` : computer ? 'Midnight computer' : 'You';
     $(`${position}-detail`).textContent = `${colorName(color)} pieces${computer ? ` · Level ${difficulty} / 100` : ''}`;
     $(`${position}-tag`).textContent = computer ? 'COMPUTER' : colorName(color).toUpperCase();
     $(`${position}-avatar`).textContent = color === 'w' ? '♙' : '♟';
-    const captured = (review?.board || game).history({ verbose: true }).filter((move) => move.color === color && move.captured);
+    const last = $(`${position}-last`);
+    last.dataset.color = color;
+    last.textContent = latest[color] ? `${latest[color].from} → ${latest[color].to} · ${latest[color].san}` : '';
+    const captured = history.filter((move) => move.color === color && move.captured);
     $(`${position}-captured`).innerHTML = captured.map((move) => pieceSVG(move.captured, color === 'w' ? 'b' : 'w')).join('');
   }
 }
 
 function render() {
   document.body.classList.toggle('reviewing', Boolean(review));
-  renderBoard();
   renderHistory();
   renderPlayers();
   const shown = review?.board || game;
@@ -164,6 +228,7 @@ function render() {
   $('review-open').hidden = !game.isGameOver() || Boolean(review);
   $('review-panel').hidden = !review;
   if (review) renderReview();
+  renderBoard();
 }
 
 function cancelComputer() {
@@ -318,6 +383,8 @@ $('difficulty').addEventListener('input', () => {
 $('new-dialog').addEventListener('close', () => {
   if ($('new-dialog').returnValue !== 'start') return;
   cancelComputer();
+  cancelPieceAnimation();
+  renderedBoard = null;
   closeReview();
   game = new Chess();
   mode = $('game-mode').value;

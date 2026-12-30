@@ -2,6 +2,26 @@ import { Chess } from './chess.js';
 
 export { Chess };
 
+export function latestMoves(history) {
+  const latest = { w: null, b: null };
+  for (let i = history.length - 1; i >= 0; i--) {
+    const move = history[i];
+    latest[move.color] ||= move;
+    if (latest.w && latest.b) break;
+  }
+  return latest;
+}
+
+export function animationPieces(move, reverse = false) {
+  const pieces = [{
+    from: move.from, to: move.to, type: reverse && move.promotion ? move.promotion : move.piece, color: move.color
+  }];
+  const rank = move.from[1];
+  if (move.flags.includes('k')) pieces.push({ from: `h${rank}`, to: `f${rank}`, type: 'r', color: move.color });
+  if (move.flags.includes('q')) pieces.push({ from: `a${rank}`, to: `d${rank}`, type: 'r', color: move.color });
+  return reverse ? pieces.map((piece) => ({ ...piece, from: piece.to, to: piece.from })) : pieces;
+}
+
 export function restoreGame(data) {
   const difficulty = data?.difficulty ?? 35;
   if (!data || !['computer', 'local'].includes(data.mode) || !['w', 'b'].includes(data.human) || typeof data.flipped !== 'boolean' || !Number.isInteger(difficulty) || difficulty < 1 || difficulty > 100 || !Array.isArray(data.moves) || data.moves.length > 20000) {

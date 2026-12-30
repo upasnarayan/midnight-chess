@@ -12,15 +12,16 @@
 .review-details .review-steps{max-height:none;overflow:visible;margin-top:14px}
 .reviewing .history-card,.reviewing .tip-card{display:none}
 @media(min-width:681px) and (min-height:500px){
-  :root{--workspace-height:calc(100dvh - 190px)}
-  .site-header{height:60px}
-  main{padding-top:18px}
-  .intro{margin-bottom:18px}
+  body{height:100dvh;min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+  .site-header{height:56px;padding:0 24px}
+  main{width:100%;min-height:0;display:flex;flex-direction:column;gap:12px;padding:12px 24px 0}
+  .intro{margin-bottom:0;flex-shrink:0}
   .intro .eyebrow{margin-bottom:7px}
-  h1{font-size:30px;margin-bottom:6px}
+  h1{font-size:26px;margin-bottom:6px}
   .intro-copy{font-size:12px}
-  .game-layout{height:var(--workspace-height);grid-template-columns:minmax(0,1fr) minmax(280px,340px);gap:28px;align-items:start}
-  .play-area{width:min(100%,calc(var(--workspace-height) - 145px));justify-self:center}
+  .game-layout{flex:1;min-height:0;grid-template-columns:minmax(0,1fr) minmax(280px,340px);gap:20px;align-items:stretch}
+  .play-area{width:100%;max-width:640px;min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;justify-self:center;padding-bottom:6px}
+  .board-space{min-width:0;min-height:0;container-type:size;display:grid;place-items:center}
   .player-bar{min-height:48px;padding-bottom:8px;gap:10px}
   .player-avatar{height:34px;width:34px;font-size:26px}
   .player-info{gap:3px}
@@ -29,7 +30,7 @@
   .captured{height:16px}
   .captured svg{width:16px;height:16px}
   .board-caption{margin-top:10px}
-  .board-frame{padding:7px}
+  .board-frame{width:min(100cqw,100cqh);padding:6px}
   .sidebar{height:100%;min-height:0;gap:12px}
   .sidebar>.card{flex-shrink:0}
   .game-card{padding:15px 18px}
@@ -37,13 +38,16 @@
   .game-card .primary-button{min-height:38px;padding:9px 14px}
   .secondary-actions{margin-top:8px}
   .secondary-actions button{padding:7px 4px}
-  .history-card{display:flex;flex-direction:column;flex:1;min-height:120px}
+  .sidebar>.history-card{display:flex;flex-direction:column;flex:1;min-height:0}
+  .reviewing .sidebar>.history-card{display:none}
   .history-card>.card-heading{padding:14px 18px}
   .history{height:auto;min-height:0;flex:1}
   .history-footer{padding:8px 16px}
   .tip-card{display:none}
   .reviewing .game-card>.card-heading,.reviewing .game-card .turn-panel,.reviewing #undo{display:none}
   .reviewing .game-card{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:12px}
+  .reviewing .game-card .primary-button{white-space:nowrap;font-size:11px;padding:8px}
+  .reviewing .game-card .primary-button span{display:none}
   .reviewing .secondary-actions{display:block;margin:0}
   .reviewing #flip{width:100%;height:100%}
   .sidebar>.review-card{display:flex;flex:1;flex-direction:column;min-height:0;flex-shrink:1;padding:16px}
@@ -51,7 +55,9 @@
   .review-card .field-label{margin-top:14px}
   .review-card .review-details{flex:1}
   .exit-review{align-self:flex-start;margin-top:8px}
-  footer{margin-top:0;padding:8px 0}
+  footer{width:calc(100% - 48px);max-width:1112px;margin:0 auto;padding:6px 0}
+  .reviewing footer{max-width:1552px}
+  .notice{flex-shrink:0;max-height:80px;overflow:auto;margin:8px 0}
 }
 @media(max-width:680px){
   .reviewing .intro,.reviewing .game-card,.reviewing .player-bar,.reviewing .board-caption,.reviewing footer{display:none}
@@ -71,13 +77,24 @@
   .reviewing .game-layout{grid-template-columns:minmax(0,1fr) minmax(540px,620px);gap:24px}
   .reviewing .sidebar{display:grid;grid-template-columns:minmax(210px,250px) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:12px}
   .reviewing .game-card{grid-column:1;grid-row:1}
-  .reviewing .history-card{display:flex;grid-column:1;grid-row:2}
+  .reviewing .sidebar>.history-card{display:flex;grid-column:1;grid-row:2}
   .reviewing .review-card{grid-column:2;grid-row:1 / 3}
 }
 @media(min-width:681px) and (min-height:500px) and (max-height:700px){
-  :root{--workspace-height:calc(100dvh - 82px)}
   .site-header{height:48px}
-  main{padding-top:12px}
   .intro{display:none}
 }
+.board-frame{position:relative}
+.moving-piece{position:absolute;display:grid;place-items:center;pointer-events:none;z-index:10}
+.player-last:empty{display:none}
+.player-info>.player-last{font-size:10px;font-variant-numeric:tabular-nums}
+.player-last::before{content:"";display:inline-block;width:7px;height:7px;border-radius:2px;margin-right:5px;background:var(--trail)}
+.player-last[data-color=w]{--trail:#d5c874}
+.player-last[data-color=b]{--trail:#8ebfd5}
+.square.last-w:not(.selected):not(.check){background:#ddd291;--trail:#80702c}
+.square.dark.last-w:not(.selected):not(.check){background:#b4a75d}
+.square.last-b:not(.selected):not(.check){background:#a4cbd9;--trail:#35677d}
+.square.dark.last-b:not(.selected):not(.check){background:#6f9fae}
+.square.last-destination::after{content:"";position:absolute;inset:3px;border:2px solid var(--trail);border-radius:3px;pointer-events:none}
+.square.selected::after,.square.check::after{display:none}
 .difficulty-label{display:flex;justify-content:space-between;align-items:center}.difficulty-label output{color:var(--accent);font-variant-numeric:tabular-nums}input[type=range]{width:100%;accent-color:var(--accent);margin:7px 0}.range-labels{display:flex;justify-content:space-between;font-size:10px;color:var(--muted)}.review-button{display:block;width:100%;margin-top:14px;padding:11px 8px;border:1px solid #c5e99a55;border-radius:6px;color:var(--accent);background:#c5e99a08;font:inherit;font-size:11px}.review-button:not(:disabled):hover{background:#c5e99a15}.review-card{padding:21px}.review-card select{font-size:11px;padding:10px}.review-progress{font-size:11px;line-height:1.6;color:var(--accent);margin:17px 0 10px}.review-explanation{font-size:12px;line-height:1.8;color:#c7d0c0;margin:0}.review-nav{display:flex;gap:6px;align-items:center;justify-content:space-between;margin:17px 0 12px}.review-nav button{background:#c5e99a0b;color:var(--accent);border:1px solid #46533f;border-radius:5px;width:30px;height:32px;font-size:16px}.review-nav>span{font-size:10px;text-align:center;flex:1;font-variant-numeric:tabular-nums}.review-steps{display:flex;flex-wrap:wrap;gap:5px;max-height:150px;overflow:auto;scrollbar-width:thin}.review-steps button{background:transparent;color:#a6b59b;border:1px solid var(--border);font-size:10px;border-radius:4px;padding:6px 7px}.review-steps button[aria-current=step]{background:var(--accent);color:#24311c;border-color:var(--accent)}.analysis-caveat{font-size:10px;color:var(--muted);line-height:1.8;margin:17px 0 13px}.exit-review{padding:7px 0;color:var(--accent)}.square.review-square{cursor:default}.square.review-square:hover{box-shadow:none}
