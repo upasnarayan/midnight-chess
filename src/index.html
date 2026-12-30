@@ -53,13 +53,10 @@
         </section>
         <section class="card review-card" id="review-panel" aria-labelledby="review-title" hidden>
           <div class="card-heading"><h2 id="review-title">Your next insight</h2><span class="pill">POST-GAME</span></div>
-          <label class="field-label" for="review-color">Learn as</label>
-          <select id="review-color"><option value="w">White</option><option value="b">Black</option></select>
-          <p id="review-progress" class="review-progress" role="status" aria-live="polite"></p>
-          <p id="review-explanation" class="review-explanation"></p>
-          <button id="review-analyze" class="review-button">Analyze again</button>
-          <label class="field-label" for="review-line">Board timeline</label>
-          <select id="review-line"><option value="actual">Game as played</option><option value="variation" id="variation-option" disabled>Suggested continuation</option></select>
+          <div class="review-selectors">
+            <div><label class="field-label" for="review-color">Learn as</label><select id="review-color"><option value="w">White</option><option value="b">Black</option></select></div>
+            <div><label class="field-label" for="review-line">Board timeline</label><select id="review-line"><option value="actual">Game as played</option><option value="variation" id="variation-option" disabled>Suggested continuation</option></select></div>
+          </div>
           <div class="review-nav" aria-label="Replay controls">
             <button id="review-first" aria-label="Go to first position" title="First position">⇤</button>
             <button id="review-back" aria-label="Previous position" title="Previous position">←</button>
@@ -67,8 +64,13 @@
             <button id="review-next" aria-label="Next position" title="Next position">→</button>
             <button id="review-last" aria-label="Go to last position" title="Last position">⇥</button>
           </div>
-          <div id="review-steps" class="review-steps" aria-label="Choose a move to view"></div>
-          <p class="analysis-caveat">Stockfish's limited-depth analysis is a guide, not a guarantee of victory. A suggested line assumes both players follow it; other replies are possible.</p>
+          <div class="review-details" tabindex="0" role="region" aria-label="Analysis explanation and moves">
+            <p id="review-progress" class="review-progress" role="status" aria-live="polite"></p>
+            <p id="review-explanation" class="review-explanation"></p>
+            <div id="review-steps" class="review-steps" aria-label="Choose a move to view"></div>
+            <button id="review-analyze" class="review-button">Analyze again</button>
+            <p class="analysis-caveat">Stockfish's limited-depth analysis is a guide, not a guarantee of victory. A suggested line assumes both players follow it; other replies are possible.</p>
+          </div>
           <button class="text-button exit-review" id="review-close">Back to final board</button>
         </section>
         <section class="tip-card"><span class="tip-icon" aria-hidden="true">✧</span><div><p class="eyebrow">A THOUGHT FOR YOUR GAME</p><p>“When you see a good move,<br>look for a better one.”</p><span>— Emanuel Lasker</span></div></section>

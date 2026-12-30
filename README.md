@@ -25,6 +25,8 @@ After a game ends, select **Learn from this game**. In a computer game, analysis
 
 The learning menu switches between **Game as played** and **Suggested continuation**. Back/forward controls update the board, move history, and captured pieces without changing your actual game or saved result. Suggestions contain up to 16 half-moves, stopping earlier if the game ends. Scores are from the selected learner's perspective.
 
+The board scales to the available screen height on desktop. On wide screens, review reflows into three columns: board, game/history, and learning. Smaller screens prioritize the board and learning panel instead of stacking review below history. Replay controls stay outside the scrolling explanation so you can navigate while keeping the board in view.
+
 Analysis uses full skill, up to 250 ms and depth 18 per search, independently of opponent difficulty. It can take longer for long games; leaving review or starting a new game cancels it. Limited-depth evaluation is not proof of a forced win, and a suggested continuation is not the only possible sequence. A positive evaluation indicates an estimated advantage; only an explicit mate score reports an engine-found mating line.
 
 ## Development

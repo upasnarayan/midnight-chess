@@ -149,6 +149,7 @@ function renderPlayers() {
 }
 
 function render() {
+  document.body.classList.toggle('reviewing', Boolean(review));
   renderBoard();
   renderHistory();
   renderPlayers();
