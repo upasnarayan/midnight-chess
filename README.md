@@ -32,13 +32,13 @@ Select **Advanced · Stockfish options** to configure the engine directly:
 
 The old 1–100 scale is removed. Existing saves migrate to the same skill and search time they previously used. Even Skill Level 0 can be challenging, and Elo targets are approximate rather than guaranteed ratings. These are Stockfish's strength controls, not a bespoke beginner mode.
 
-Use **Suggest move** on your turn. It searches at full skill, up to 1000 ms and depth 20, independently of opponent difficulty. The suggested origin and destination are outlined in purple. The game is unchanged; play that move yourself or choose another. Suggestions clear when the position changes. A finite engine search finds a strong move, not a mathematically proven optimal move.
+Use **Suggest move** on your turn. It searches at full skill, up to 1000 ms and depth 20, independently of opponent difficulty. The suggested origin and destination are outlined in purple. A persistent board legend identifies yellow as White's last move, blue as Black's last move, and purple as a suggested move. The game is unchanged; play that move yourself or choose another. Suggestions clear when the position changes. A finite engine search finds a strong move, not a mathematically proven optimal move.
 
-Use **Reset to last good move** during your turn or after a game ends. It checks your moves from latest to earliest, looking for a move that lost at least one pawn (100 centipawns) of engine evaluation relative to the engine's preferred move. Each position search uses full skill, up to 300 ms and depth 18. In local two-player games, choose a side under **How reset works**; computer games use your color.
+Use **Reset to last good move** during your turn or after a game ends. It checks your moves from latest to earliest, looking for a move that lost at least one pawn (100 centipawns) of engine evaluation relative to the engine's preferred move. Changes in mate distance alone do not count as a pawn loss. Each position search uses full skill, up to 300 ms and depth 18. In local two-player games, the visible **Reset for** selector chooses the side; computer games use your color.
 
 Reset asks for confirmation before replacing later moves and the saved game. Download the PGN first if you want to keep the original. The restored position retains full move history, castling rights, en passant, and repetition information. You can play immediately, including after a defeat. If no qualifying mistake is found, the game stays unchanged. Reset does not guarantee a winning position.
 
-Move assistance replaces the old post-game learning/replay mode. Searches can be cancelled, and making a move, undoing, or starting a new game cancels stale assistance. The desktop layout keeps the board and player labels aligned, with one site header and no promotional intro. The board fits the available screen height; move history scrolls independently.
+Move assistance replaces the old post-game learning/replay mode. Searches can be cancelled, and making a move, undoing, or starting a new game cancels stale assistance. The desktop layout keeps the board and player labels aligned, with one site header and no promotional intro. The board fits the available screen height; move history scrolls independently. Footer credits are grouped on the left, aligned with the header brand.
 
 ## Development
 

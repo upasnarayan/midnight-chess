@@ -121,6 +121,21 @@ test('rewinding replays history so castling, en passant, and repetition remain v
   assert.equal(beforeDraw.isThreefoldRepetition(), true);
 });
 
+test('mate distance alone is not a pawn loss, but reversing a forced mate is a mistake', async () => {
+  const game = new Chess();
+  game.move('a3');
+  for (const [before, after, mistake] of [[2, -12, false], [-12, 2, false], [2, 12, true]]) {
+    const result = await findLastMistake(game, 'w', {
+      async search(moves) {
+        return moves.length === 0
+          ? { move: 'e2e4', score: { type: 'mate', value: before } }
+          : { move: 'e7e5', score: { type: 'mate', value: after } };
+      }
+    });
+    assert.equal(result?.index ?? null, mistake ? 0 : null);
+  }
+});
+
 test('cancellation stops suggestions and reset searches without changing the game', async () => {
   const controller = new AbortController();
   controller.abort();

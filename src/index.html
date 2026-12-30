@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#141817">
-  <meta name="description" content="Your quiet corner of the chess world. Play a friend or the computer in a beautiful, free, dark-mode chess game.">
-  <title>Midnight Chess — Your next move.</title>
+  <meta name="description" content="Play chess against Stockfish or a friend. Practice with move suggestions and retry mistakes in a free, dark-mode chess training tool.">
+  <title>Midnight Chess · Play Chess and Train</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23c9ec93'/%3E%3Ctext x='32' y='47' text-anchor='middle' font-size='48'%3E♞%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="./styles.css">
   <script type="module" src="./app.js"></script>
@@ -30,7 +30,11 @@
           <div class="player-info"><strong id="bottom-name">You</strong><span id="bottom-detail">White pieces</span><span class="player-last" id="bottom-last"></span><div class="captured" id="bottom-captured" aria-label="Pieces captured by bottom player"></div></div>
           <span class="player-tag" id="bottom-tag">WHITE</span>
         </div>
-        <div class="board-caption"><span><span class="key-icon" aria-hidden="true">↖</span> Click a piece, then its destination</span><span>Unlimited time <span aria-hidden="true">∞</span></span></div>
+        <div class="board-caption" role="group" aria-label="Board color legend">
+          <span class="legend-item legend-white"><span class="legend-swatch" aria-hidden="true"></span>White's last move</span>
+          <span class="legend-item legend-black"><span class="legend-swatch" aria-hidden="true"></span>Black's last move</span>
+          <span class="legend-item legend-suggestion"><span class="legend-swatch" aria-hidden="true"></span>Suggested move</span>
+        </div>
       </section>
       <aside class="sidebar" aria-label="Game controls and move history">
         <section class="card game-card">
@@ -46,9 +50,10 @@
             <button class="outline-button" id="suggest-move">Suggest move</button>
             <button class="outline-button" id="reset-good">Reset to last good move</button>
           </div>
+          <div class="coach-side" id="coach-side" hidden><label for="coach-color">Reset for</label><select id="coach-color"><option value="w">White</option><option value="b">Black</option></select></div>
           <p id="coach-message" class="coach-message" role="status" aria-live="polite">Need a hand? Ask for a move suggestion.</p>
           <button class="text-button" id="coach-cancel" hidden>Cancel search</button>
-          <details class="coach-help"><summary>How reset works</summary><p>Rewind to before your most recent move that lost at least a pawn's worth of engine evaluation. You confirm before later moves are removed. A better move is not necessarily a winning move; analysis is limited.</p><label for="coach-color" id="coach-color-label">Reset for</label><select id="coach-color"><option value="w">White</option><option value="b">Black</option></select></details>
+          <details class="coach-help"><summary>How reset works</summary><p>Rewind to before your most recent move that lost at least a pawn's worth of engine evaluation. You confirm before later moves are removed. A better move is not necessarily a winning move; analysis is limited.</p></details>
         </section>
         <section class="card history-card">
           <div class="card-heading"><h2>Move history</h2><span id="move-count" class="muted">0 moves</span></div>
@@ -85,7 +90,7 @@
       <div class="dialog-actions"><button value="cancel" class="text-button" formnovalidate>Keep playing</button><button value="start" class="primary-button">Let's play <span aria-hidden="true">↗</span></button></div>
     </form>
   </dialog>
-  <dialog id="promotion-dialog" aria-labelledby="promotion-title"><h2 id="promotion-title">A well-earned promotion.</h2><p class="dialog-copy">Choose your pawn's new piece.</p><div id="promotion-options" class="promotion-options"></div></dialog>
+  <dialog id="promotion-dialog" aria-labelledby="promotion-title"><h2 id="promotion-title">A well-earned promotion.</h2><p class="dialog-copy">Choose your pawn's new piece.</p><div id="promotion-options" class="promotion-options"></div><button type="button" class="text-button" id="promotion-cancel">Cancel promotion</button></dialog>
   <dialog id="reset-dialog" aria-labelledby="reset-title">
     <form method="dialog"><h2 id="reset-title">Try that turn again?</h2><p class="dialog-copy" id="reset-summary"></p><p class="dialog-copy">This replaces the rest of the game, including its saved moves. Cancel and download the PGN first if you want to keep the original.</p><div class="dialog-actions"><button value="cancel" class="text-button">Keep playing</button><button value="reset" class="primary-button">Reset position</button></div></form>
   </dialog>

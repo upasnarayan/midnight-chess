@@ -60,6 +60,8 @@ export async function findLastMistake(game, learner, engine, { signal, onProgres
     const before = await evaluatePosition(moves.slice(0, index), learner, engine, signal);
     if (!before.move || before.move === moves[index]) continue;
     const after = await evaluatePosition(moves.slice(0, index + 1), learner, engine, signal);
+    if (before.score.type === 'mate' && after.score.type === 'mate' &&
+        Math.sign(before.score.value) === Math.sign(after.score.value)) continue;
     if (scoreValue(before.score) - scoreValue(after.score) >= 100) {
       return { index, played: played[index].san, suggested: before.san, move: before.move };
     }

@@ -38,7 +38,7 @@ try {
   if (saved) ({ game, mode, human, flipped, engineSettings } = restoreGame(JSON.parse(saved)));
 } catch (error) {
   console.warn('Unable to restore the saved chess game:', error);
-  notify('Your saved game could not be loaded. A fresh board is ready; starting a new game will replace the old save.');
+  notify('Your saved game could not be loaded. A fresh board is ready. Playing a move, flipping the board, or starting a new game will replace the old save.');
 }
 
 function save() {
@@ -55,6 +55,10 @@ function save() {
 
 function isComputerTurn() {
   return mode === 'computer' && game.turn() !== human && !game.isGameOver();
+}
+
+function clearEngineNotice() {
+  if ($('notice').dataset.kind === 'engine') $('notice').hidden = true;
 }
 
 function renderBoard() {
@@ -223,7 +227,10 @@ function render() {
   renderPlayers();
   const shown = game;
   const status = describeGame(shown);
-  $('status').textContent = thinking ? 'Computer is thinking…' : status.title;
+  const last = game.history({ verbose: true }).at(-1);
+  const title = thinking ? 'Computer is thinking…' : mode === 'computer' && last && last.color !== human
+    ? `${colorName(last.color)} played ${last.san}. ${status.title}` : status.title;
+  if ($('status').textContent !== title) $('status').textContent = title;
   $('status-detail').textContent = thinking ? `Stockfish · ${engineSettings.time} ms per move` : status.detail;
   $('turn-piece').textContent = shown.turn() === 'w' ? '♙' : '♟';
   $('turn-dot').hidden = shown.isGameOver();
@@ -234,6 +241,7 @@ function render() {
   $('reset-good').disabled = Boolean(assistance) || thinking || !game.history({ verbose: true }).some((move) => move.color === learner);
   $('coach-cancel').hidden = !assistance;
   $('coach-color').disabled = mode === 'computer' || Boolean(assistance);
+  $('coach-side').hidden = mode !== 'local';
   renderBoard();
 }
 
@@ -264,7 +272,7 @@ function scheduleComputer() {
       game.move(moveFromUci(result.move));
       thinking = false;
       save();
-      if ($('notice').dataset.kind === 'engine') $('notice').hidden = true;
+      clearEngineNotice();
       render();
     } catch (error) {
       if (generation !== computerGeneration || error.name === 'AbortError') return;
@@ -296,6 +304,7 @@ function selectSquare(square) {
     const options = game.moves({ square: selected, verbose: true }).filter((move) => move.to === square);
     if (options.length) {
       if (options.some((move) => move.promotion)) {
+        cancelAssistance();
         pendingPromotion = { from: selected, to: square };
         $('promotion-options').innerHTML = '';
         for (const type of ['q', 'r', 'b', 'n']) {
@@ -356,6 +365,7 @@ $('promotion-dialog').addEventListener('close', () => {
   render();
   $('board').querySelector(`[data-square="${focusSquare}"]`)?.focus({ preventScroll: true });
 });
+$('promotion-cancel').addEventListener('click', () => $('promotion-dialog').close());
 $('hints').addEventListener('change', renderBoard);
 $('flip').addEventListener('click', () => {
   flipped = !flipped;
@@ -366,6 +376,7 @@ $('undo').addEventListener('click', () => {
   cancelAssistance();
   cancelComputer();
   computerFailed = false;
+  clearEngineNotice();
   game.undo();
   if (mode === 'computer' && game.turn() !== human && game.history().length) game.undo();
   selected = null;
@@ -374,6 +385,10 @@ $('undo').addEventListener('click', () => {
   scheduleComputer();
 });
 $('new-game').addEventListener('click', () => {
+  if (assistance) {
+    cancelAssistance('Search cancelled. Your game has not changed.');
+    render();
+  }
   $('game-mode').value = mode;
   $('play-color').value = human;
   $('play-color').disabled = mode === 'local';
@@ -439,6 +454,7 @@ $('new-dialog').addEventListener('close', () => {
   $('coach-color').value = mode === 'computer' ? human : 'w';
   engineSettings = readEngineSettings();
   computerFailed = false;
+  clearEngineNotice();
   flipped = mode === 'computer' && human === 'b';
   selected = null;
   focusSquare = flipped ? 'e7' : 'e2';
@@ -459,13 +475,14 @@ function cancelAssistance(message = 'Need a hand? Ask for a move suggestion.') {
 
 async function requestAssistance(kind) {
   if (assistance || thinking || (kind === 'hint' && (game.isGameOver() || isComputerTurn()))) return;
-  const task = { engine: new Engine(), controller: new AbortController(), fen: game.fen() };
+  const task = { engine: new Engine(), controller: new AbortController(), fen: game.fen(), kind };
   assistance = task;
   suggestion = null;
   selected = null;
   const learner = mode === 'computer' ? human : $('coach-color').value;
   $('coach-message').textContent = kind === 'hint' ? 'Finding a strong move for this position…' : 'Looking for your most recent significant mistake…';
   render();
+  $('coach-cancel').focus({ preventScroll: true });
   try {
     const options = {
       signal: task.controller.signal,
@@ -482,6 +499,10 @@ async function requestAssistance(kind) {
       $('coach-message').textContent = `${colorName(game.turn())}: try ${result.san} (${result.from} → ${result.to}). Stockfish's best move found at depth ${result.depth}; play it yourself or choose another.`;
       focusSquare = result.from;
     } else if (result) {
+      if (document.querySelector('dialog[open]')) {
+        $('coach-message').textContent = 'Close the dialog before resetting. Your game has not changed.';
+        return;
+      }
       pendingReset = { ...result, fen: task.fen };
       $('reset-summary').textContent = `Return to just before ${moveLabel(result.index + 1, result.played)}. Stockfish preferred ${result.suggested}. You'll be able to play a different move from that position.`;
       $('reset-dialog').returnValue = '';
@@ -497,8 +518,12 @@ async function requestAssistance(kind) {
   } finally {
     task.engine.dispose();
     if (assistance === task) {
+      const restoreFocus = document.activeElement === $('coach-cancel');
       assistance = null;
       render();
+      if (restoreFocus && !document.querySelector('dialog[open]')) {
+        $(kind === 'hint' ? 'suggest-move' : 'reset-good').focus({ preventScroll: true });
+      }
     }
   }
 }
@@ -506,8 +531,10 @@ async function requestAssistance(kind) {
 $('suggest-move').addEventListener('click', () => requestAssistance('hint'));
 $('reset-good').addEventListener('click', () => requestAssistance('reset'));
 $('coach-cancel').addEventListener('click', () => {
+  const control = $(assistance?.kind === 'reset' ? 'reset-good' : 'suggest-move');
   cancelAssistance('Search cancelled. Your game has not changed.');
   render();
+  if (!control.disabled) control.focus({ preventScroll: true });
 });
 $('coach-color').addEventListener('change', () => {
   cancelAssistance();
@@ -529,6 +556,7 @@ $('reset-dialog').addEventListener('close', () => {
   suggestion = { ...recommended, san: reset.suggested };
   selected = null;
   computerFailed = false;
+  clearEngineNotice();
   focusSquare = recommended.from;
   save();
   $('coach-message').textContent = `Back before ${moveLabel(reset.index + 1, reset.played)}. Try ${reset.suggested} instead, or make your own move.`;

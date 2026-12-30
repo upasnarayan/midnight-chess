@@ -80,7 +80,7 @@ export class Engine {
     return this.ready;
   }
 
-  async search(moves, { skill = 20, time = 300, depth = 18, limitStrength = false, elo = 1320 } = {}) {
+  async search(moves, { skill = 20, time = 300, depth, limitStrength = false, elo = 1320 } = {}) {
     if (this.busy) throw new Error('An engine search is already running');
     this.busy = true;
     try {
@@ -101,7 +101,7 @@ export class Engine {
           }
         }
       }, time + 15000);
-      this.worker.postMessage(`go movetime ${time} depth ${depth}`);
+      this.worker.postMessage(`go movetime ${time}${depth === undefined ? '' : ` depth ${depth}`}`);
       return await result;
     } catch (error) {
       this.dispose();

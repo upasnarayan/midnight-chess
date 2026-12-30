@@ -54,6 +54,7 @@ test('real Stockfish returns a legal move and finds a mating move', async () => 
     assert.ok(commands.includes('setoption name Skill Level value 0'));
     assert.ok(commands.includes('setoption name UCI_LimitStrength value true'));
     assert.ok(commands.includes('setoption name UCI_Elo value 1320'));
+    assert.ok(commands.includes('go movetime 100 depth 12'));
     const game = new Chess();
     game.move('e4');
     assert.ok(game.move(moveFromUci(ordinary.move)));
@@ -62,6 +63,11 @@ test('real Stockfish returns a legal move and finds a mating move', async () => 
     assert.ok(commands.includes('setoption name Skill Level value 20'));
     assert.equal(mate.move, 'd8h4');
     assert.equal(mate.score.type, 'mate');
+    const unrestricted = await engine.search(['e2e4'], { time: 100 });
+    assert.ok(commands.includes('go movetime 100'));
+    const position = new Chess();
+    position.move('e4');
+    assert.ok(position.move(moveFromUci(unrestricted.move)));
   } finally {
     engine.dispose();
   }
