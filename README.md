@@ -13,6 +13,9 @@ A responsive, dark-mode chess game with no accounts, ads, or backend.
 - Legal-move hints, last-move highlights, captured pieces, move history, undo, and board flipping.
 - Six color presets: Green, Blue, Purple, Rose, Amber, and Teal, plus a **Custom** theme with a native color picker and numeric Red/Green/Blue values (0–255). Choose **Theme** in the header to change the interface, board, and highlight palette immediately. The choice is saved separately from your game on this browser.
 - Animated piece movement (including castling and undo), with separate theme-aware trails for White's and Black's latest moves. Destination squares are outlined, and player labels show each move's origin and destination. Reduced-motion preferences disable animations.
+- Board flips animate over 480 ms with pieces kept upright. In computer games,
+  undo visibly reverses the computer reply before your move; local games undo
+  one ply at a time. Animation never changes the real saved move history.
 - Automatic game recovery using browser local storage and PGN downloads.
 - **Suggest move:** see Stockfish's best move found for the current position, highlighted without playing it automatically.
 - **Reset to last good move:** confirm a rewind to before your latest significant mistake, then play again from that position.

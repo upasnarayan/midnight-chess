@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Chess, restoreGame, describeGame, latestMoves, animationPieces } from '../dist/game.js';
+import { Chess, restoreGame, describeGame, latestMoves, animationPieces, undoAnimationFrames } from '../dist/game.js';
 
 test('checkmate is described with the winning side', () => {
   const game = new Chess();
@@ -110,4 +110,17 @@ test('animation paths include castling rooks and reverse promotions correctly', 
   const promotion = new Chess('7k/P7/8/8/8/8/8/7K w - - 0 1').move('a8=N');
   assert.equal(animationPieces(promotion)[0].type, 'p');
   assert.deepEqual(animationPieces(promotion, true)[0], { from: 'a8', to: 'a7', type: 'n', color: 'w' });
+});
+
+test('computer undo animation reverses the reply before the human move while local undo reverses one ply', () => {
+  const history = ['e4', 'e5'];
+  const frames = undoAnimationFrames(history, 2);
+  assert.deepEqual(frames, [
+    { moves: ['e4'], pieces: [{ from: 'e5', to: 'e7', type: 'p', color: 'b' }] },
+    { moves: [], pieces: [{ from: 'e4', to: 'e2', type: 'p', color: 'w' }] }
+  ]);
+  assert.deepEqual(undoAnimationFrames(history, 1), [frames[0]]);
+  assert.deepEqual(history, ['e4', 'e5']);
+  assert.throws(() => undoAnimationFrames(history, 0), RangeError);
+  assert.throws(() => undoAnimationFrames(history, 3), RangeError);
 });

@@ -23,6 +23,16 @@ export function animationPieces(move, reverse = false) {
   return reverse ? pieces.map((piece) => ({ ...piece, from: piece.to, to: piece.from })) : pieces;
 }
 
+export function undoAnimationFrames(history, plies) {
+  if (!Number.isInteger(plies) || plies < 1 || plies > history.length) throw new RangeError('Invalid undo animation length');
+  const position = new Chess();
+  for (const move of history) position.move(move);
+  return Array.from({ length: plies }, () => {
+    const move = position.undo();
+    return { moves: position.history(), pieces: animationPieces(move, true) };
+  });
+}
+
 export function restoreGame(data) {
   if (!data || !['computer', 'local'].includes(data.mode) || !['w', 'b'].includes(data.human) || typeof data.flipped !== 'boolean' || !Array.isArray(data.moves) || data.moves.length > 20000) {
     throw new Error('Invalid saved game');

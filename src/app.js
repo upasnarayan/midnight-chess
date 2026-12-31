@@ -1,4 +1,4 @@
-import { Chess, restoreGame, describeGame, latestMoves, animationPieces } from './game.js';
+import { Chess, restoreGame, describeGame, latestMoves, animationPieces, undoAnimationFrames } from './game.js';
 import { pieceSVG, pieceNames } from './pieces.js';
 import { Engine, defaultEngineSettings, defaultSettingsFor, engineNames, validateEngineSettings, uciMove, moveFromUci } from './engine.js';
 import { suggestMove, findLastMistake, positionBefore, moveLabel, defaultSuggestionSettings, validateSuggestionSettings } from './analysis.js';
@@ -28,6 +28,9 @@ let pendingReset = null;
 let focusSquare = 'e2';
 let renderedBoard = null;
 let cancelPieceAnimation = () => {};
+let boardPlaybackGeneration = 0;
+let undoPlaybackActive = false;
+let boardFlipActive = false;
 const files = 'abcdefgh';
 const colorName = (color) => color === 'w' ? 'White' : 'Black';
 
@@ -80,9 +83,14 @@ function clearEngineNotice() {
   if ($('notice').dataset.kind === 'engine') $('notice').hidden = true;
 }
 
-function renderBoard() {
-  const shown = game;
+function renderBoard({ position = game, animate = true, playback = null } = {}) {
+  const shown = position;
   const board = $('board');
+  if (playback === null) {
+    boardPlaybackGeneration++;
+    undoPlaybackActive = false;
+    board.removeAttribute('aria-busy');
+  }
   const hadFocus = board.contains(document.activeElement);
   const active = hadFocus ? document.activeElement.dataset.square : focusSquare;
   const ranks = flipped ? [1, 2, 3, 4, 5, 6, 7, 8] : [8, 7, 6, 5, 4, 3, 2, 1];
@@ -146,7 +154,11 @@ function renderBoard() {
   board.replaceChildren(fragment);
   renderedBoard = { key, fen, last, flipped };
   if (hadFocus) board.querySelector(`[data-square="${active}"]`)?.focus({ preventScroll: true });
-  if (previous && previous.flipped === flipped && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  if (animate && previous && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (previous.flipped !== flipped) {
+      if (previous.fen === fen) animateBoardFlip();
+      return;
+    }
     const forward = last?.before === previous.fen;
     const backward = previous.last?.before === fen && previous.last.after === previous.fen;
     if (forward || backward) animatePieces(animationPieces(forward ? last : previous.last, backward));
@@ -157,6 +169,9 @@ function animatePieces(pieces) {
   const frame = document.querySelector('.board-frame');
   const origin = frame.getBoundingClientRect();
   const cleanups = [];
+  let settle;
+  const completed = new Promise((resolve) => { settle = resolve; });
+  let remaining = pieces.length;
   for (const piece of pieces) {
     const from = $('board').querySelector(`[data-square="${piece.from}"]`).getBoundingClientRect();
     const destination = $('board').querySelector(`[data-square="${piece.to}"]`);
@@ -164,6 +179,8 @@ function animatePieces(pieces) {
     const targetPiece = destination.querySelector('.piece');
     const moving = document.createElement('span');
     moving.className = 'moving-piece';
+    moving.dataset.from = piece.from;
+    moving.dataset.to = piece.to;
     moving.setAttribute('aria-hidden', 'true');
     moving.innerHTML = pieceSVG(piece.type, piece.color);
     Object.assign(moving.style, {
@@ -184,16 +201,43 @@ function animatePieces(pieces) {
     };
     animation.addEventListener('finish', cleanup, { once: true });
     animation.addEventListener('cancel', cleanup, { once: true });
+    animation.addEventListener('finish', () => { if (--remaining === 0) settle(true); }, { once: true });
+    animation.addEventListener('cancel', () => settle(false), { once: true });
     cleanups.push(() => { animation.cancel(); cleanup(); });
   }
   cancelPieceAnimation = () => {
     for (const cleanup of cleanups) cleanup();
+    settle(false);
+    cancelPieceAnimation = () => {};
+  };
+  return completed;
+}
+
+function animateBoardFlip() {
+  const board = $('board');
+  boardFlipActive = true;
+  const timing = { duration: 480, easing: 'cubic-bezier(.25,.7,.25,1)' };
+  const animations = [board.animate([{ transform: 'rotate(180deg)' }, { transform: 'rotate(0)' }], timing)];
+  for (const piece of board.querySelectorAll('.piece')) {
+    animations.push(piece.animate([{ transform: 'rotate(-180deg)' }, { transform: 'rotate(0)' }], timing));
+  }
+  for (const label of board.querySelectorAll('.file-label, .rank-label')) {
+    animations.push(label.animate([{ opacity: 0 }, { opacity: 0 }], timing));
+  }
+  animations[0].addEventListener('finish', () => { boardFlipActive = false; }, { once: true });
+  cancelPieceAnimation = () => {
+    for (const animation of animations) animation.cancel();
+    boardFlipActive = false;
     cancelPieceAnimation = () => {};
   };
 }
 
-window.addEventListener('resize', () => cancelPieceAnimation());
-matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', () => cancelPieceAnimation());
+function finishBoardPlayback() {
+  cancelPieceAnimation();
+  renderBoard({ animate: false });
+}
+window.addEventListener('resize', finishBoardPlayback);
+matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', finishBoardPlayback);
 
 function renderHistory() {
   const moves = game.history();
@@ -319,7 +363,7 @@ function makeMove(move) {
 }
 
 function selectSquare(square) {
-  if (game.isGameOver() || isComputerTurn() || pendingPromotion) return;
+  if (boardFlipActive || undoPlaybackActive || game.isGameOver() || isComputerTurn() || pendingPromotion) return;
   focusSquare = square;
   if (selected === square) {
     selected = null;
@@ -395,17 +439,34 @@ $('flip').addEventListener('click', () => {
   save();
   render();
 });
-$('undo').addEventListener('click', () => {
+$('undo').addEventListener('click', async () => {
   cancelAssistance();
   cancelComputer();
   computerFailed = false;
   clearEngineNotice();
+  const history = game.history();
   game.undo();
   if (mode === 'computer' && game.turn() !== human && game.history().length) game.undo();
   selected = null;
   save();
+  cancelPieceAnimation();
+  renderedBoard = null;
   render();
   scheduleComputer();
+  if (!history.length || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const frames = undoAnimationFrames(history, history.length - game.history().length);
+  const generation = ++boardPlaybackGeneration;
+  undoPlaybackActive = true;
+  $('board').setAttribute('aria-busy', 'true');
+  for (const frame of frames) {
+    if (generation !== boardPlaybackGeneration) return;
+    const position = new Chess();
+    for (const move of frame.moves) position.move(move);
+    renderBoard({ position, animate: false, playback: generation });
+    const completed = await animatePieces(frame.pieces);
+    if (!completed || generation !== boardPlaybackGeneration) return;
+  }
+  renderBoard({ animate: false });
 });
 $('new-game').addEventListener('click', () => {
   if (assistance) {
