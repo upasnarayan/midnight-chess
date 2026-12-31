@@ -9,6 +9,7 @@ A responsive, dark-mode chess game with no accounts, ads, or backend.
 - Play Stockfish or the optional experimental Lozza engine as White or Black, with **Default / Advanced** native settings for each.
 - Play a friend on the same device. Remote online multiplayer is not included.
 - Complete legal chess moves, including castling, en passant, and a choice of all four promotions.
+  Promotion uses accessible piece-icon buttons in a 2x2 grid: Queen/Rook above Bishop/Knight.
 - Check, checkmate, stalemate, insufficient material, repetition, and fifty-move draw detection.
 - Legal-move hints, last-move highlights, captured pieces, move history, undo, and board flipping.
 - Six color presets: Green, Blue, Purple, Rose, Amber, and Teal, plus a **Custom** theme with a native color picker and numeric Red/Green/Blue values (0–255). Choose **Theme** in the header to change the interface, board, and highlight palette immediately. The choice is saved separately from your game on this browser.
