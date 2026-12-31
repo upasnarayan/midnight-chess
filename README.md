@@ -29,6 +29,10 @@ Every dialog has a top-right close button. Closing game setup, promotion, reset,
 
 ## Difficulty and move assistance
 
+The separate native Android app's public privacy policy is hosted at
+[`android-privacy.html`](https://upasnarayan.github.io/midnight-chess/android-privacy.html).
+That policy does not describe this browser game's data handling.
+
 Choose **New game → Chess engine**. Stockfish provides a native **Skill level 0–20** slider, starting at level 0, with a 600 ms per-move budget. Levels do not claim calibrated Elo ratings. **Default / Advanced** controls the additional options; Advanced initially uses Skill Level, with **Use Elo instead of skill level** unchecked. Checking it enables the precise Elo field and disables Skill Level. Existing games retain their actual saved engine and settings until you start a new game; Advanced retains their search-time and Elo field values.
 
 Select **Advanced · Stockfish options** to configure the engine directly:
