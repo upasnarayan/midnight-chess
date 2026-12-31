@@ -67,6 +67,12 @@ Open http://127.0.0.1:4173. `npm run build` generates the self-contained static 
 
 ## Hosting
 
+The static page includes Open Graph and Twitter/X card metadata with a local
+1200×630 PNG at `social-preview.png`, so link previews do not depend on running
+JavaScript. After deploying preview changes, use
+[LinkedIn Post Inspector](https://www.linkedin.com/post-inspector/) to refresh a
+previously cached card. External platforms control their own preview caches.
+
 GitHub Pages can publicly serve this static game for free from this public repository. The Pages workflow builds and tests changes pushed to `main`, and publishes them once Pages has been enabled. Until then, deployment is explicitly skipped.
 
 Initial activation requires a repository administrator:
