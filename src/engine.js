@@ -1,4 +1,4 @@
-export const defaultEngineSettings = Object.freeze({ skill: 0, limitStrength: true, elo: 1320, time: 600 });
+export const defaultEngineSettings = Object.freeze({ skill: 0, limitStrength: false, elo: 1320, time: 600 });
 export const defaultLozzaSettings = Object.freeze({ depth: 2, time: 600 });
 export const engineNames = Object.freeze({ stockfish: 'Stockfish', lozza: 'Lozza' });
 

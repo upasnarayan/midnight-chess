@@ -31,6 +31,7 @@ let cancelPieceAnimation = () => {};
 let boardPlaybackGeneration = 0;
 let undoPlaybackActive = false;
 let boardFlipActive = false;
+let boardAnimation = Promise.resolve();
 const files = 'abcdefgh';
 const colorName = (color) => color === 'w' ? 'White' : 'Black';
 
@@ -171,6 +172,7 @@ function animatePieces(pieces) {
   const cleanups = [];
   let settle;
   const completed = new Promise((resolve) => { settle = resolve; });
+  boardAnimation = completed;
   let remaining = pieces.length;
   for (const piece of pieces) {
     const from = $('board').querySelector(`[data-square="${piece.from}"]`).getBoundingClientRect();
@@ -218,6 +220,10 @@ function animateBoardFlip() {
   boardFlipActive = true;
   const timing = { duration: 480, easing: 'cubic-bezier(.25,.7,.25,1)' };
   const animations = [board.animate([{ transform: 'rotate(180deg)' }, { transform: 'rotate(0)' }], timing)];
+  boardAnimation = new Promise((resolve) => {
+    animations[0].addEventListener('finish', resolve, { once: true });
+    animations[0].addEventListener('cancel', resolve, { once: true });
+  });
   for (const piece of board.querySelectorAll('.piece')) {
     animations.push(piece.animate([{ transform: 'rotate(-180deg)' }, { transform: 'rotate(0)' }], timing));
   }
@@ -235,6 +241,13 @@ function animateBoardFlip() {
 function finishBoardPlayback() {
   cancelPieceAnimation();
   renderBoard({ animate: false });
+}
+async function waitForBoardAnimation() {
+  let current;
+  do {
+    current = boardAnimation;
+    await current;
+  } while (current !== boardAnimation);
 }
 window.addEventListener('resize', finishBoardPlayback);
 matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', finishBoardPlayback);
@@ -334,6 +347,8 @@ function scheduleComputer() {
     computerTimer = null;
     try {
       const result = await playEngine.search(game.history({ verbose: true }).map(uciMove), engineSettings);
+      if (generation !== computerGeneration) return;
+      await waitForBoardAnimation();
       if (generation !== computerGeneration) return;
       cancelAssistance();
       game.move(moveFromUci(result.move));
@@ -479,9 +494,10 @@ $('new-game').addEventListener('click', () => {
   $('opponent-engine').value = engineType;
   const stockfish = engineType === 'stockfish' ? engineSettings : defaultSettingsFor('stockfish');
   const lozza = engineType === 'lozza' ? engineSettings : defaultSettingsFor('lozza');
-  $('engine-skill').value = stockfish.skill;
+  $('engine-skill').value = 0;
+  $('engine-skill-slider').value = 0;
   $('engine-time').value = stockfish.time;
-  $('engine-limit').checked = stockfish.limitStrength;
+  $('engine-limit').checked = false;
   $('engine-elo').value = stockfish.elo;
   $('lozza-depth').value = lozza.depth;
   $('lozza-time').value = lozza.time;
@@ -505,11 +521,14 @@ function updateEngineFields() {
   $('engine-preset').disabled = local;
   $('engine-preset').options[1].textContent = `Advanced · ${lozza ? 'Lozza' : 'Stockfish'} options`;
   $('stockfish-options').hidden = !stockfishAdvanced;
+  $('stockfish-skill-controls').hidden = lozza;
+  $('engine-skill-slider').disabled = local || lozza || (advanced && $('engine-limit').checked);
+  $('engine-skill-value').value = $('engine-skill-slider').value;
   $('lozza-options').hidden = !advanced || !lozza;
   $('default-description').hidden = advanced;
   $('default-description').textContent = lozza
     ? 'Uses Lozza depth 2 with a 600 ms limit. Experimental, with no calibrated Elo target.'
-    : "Uses Stockfish's lowest supported rating target (1320 Elo). It can still be challenging.";
+    : 'Uses native Stockfish Skill Level with 600 ms per move. Level 0 can still be challenging. Levels are not guaranteed Elo ratings.';
   $('engine-limit').disabled = !stockfishAdvanced;
   $('engine-time').disabled = !stockfishAdvanced;
   $('engine-skill').disabled = !stockfishAdvanced || $('engine-limit').checked;
@@ -519,11 +538,30 @@ function updateEngineFields() {
 }
 $('opponent-engine').addEventListener('change', updateEngineFields);
 $('engine-limit').addEventListener('change', updateEngineFields);
-$('engine-preset').addEventListener('change', updateEngineFields);
+$('engine-preset').addEventListener('change', () => {
+  if ($('engine-preset').value === 'default') {
+    $('engine-skill').value = 0;
+    $('engine-skill-slider').value = 0;
+    $('engine-limit').checked = false;
+  }
+  updateEngineFields();
+});
+$('engine-skill-slider').addEventListener('input', () => {
+  $('engine-skill').value = $('engine-skill-slider').value;
+  $('engine-skill-value').value = $('engine-skill-slider').value;
+});
+$('engine-skill').addEventListener('input', () => {
+  if ($('engine-skill').checkValidity()) {
+    $('engine-skill-slider').value = $('engine-skill').value;
+    $('engine-skill-value').value = $('engine-skill').value;
+  }
+});
 function readEngineSettings() {
   if ($('game-mode').value === 'local') return { ...engineSettings };
   const type = $('opponent-engine').value;
-  if ($('engine-preset').value === 'default') return { ...defaultSettingsFor(type) };
+  if ($('engine-preset').value === 'default') return type === 'stockfish'
+    ? validateEngineSettings({ ...defaultEngineSettings, skill: Number($('engine-skill-slider').value) })
+    : { ...defaultSettingsFor(type) };
   if (type === 'lozza') return validateEngineSettings({
     depth: Number($('lozza-depth').value), time: Number($('lozza-time').value)
   }, type);

@@ -148,7 +148,7 @@ footer { display: flex; justify-content: flex-start; align-items: center; flex-w
 .footer-mode { display: flex; align-items: center; gap: 7px; }
 .footer-mode .live-dot { width: 4px; height: 4px; }
 .notice { flex-shrink: 0; max-height: 80px; overflow: auto; margin: 8px 0; padding: 10px; border: 1px solid #836348; border-radius: 6px; background: #44342c; color: #f5d6b1; font-size: 12px; }
-dialog { max-width: 440px; width: calc(100% - 32px); max-height: calc(100dvh - 32px); padding: 26px; border: 1px solid var(--border); border-radius: 14px; background: var(--panel); color: var(--text); box-shadow: 0 20px 80px #0009; }
+dialog { max-width: 600px; width: 90%; max-height: calc(100dvh - 16px); padding: 26px; border: 1px solid var(--border); border-radius: 14px; background: var(--panel); color: var(--text); box-shadow: 0 20px 80px #0009; }
 dialog::backdrop { background: #080e0bdd; backdrop-filter: blur(5px); }
 dialog h2 { font-size: 24px; letter-spacing: -.5px; }
 .dialog-close { position: sticky; top: 0; z-index: 3; float: right; display: grid; place-items: center; width: 36px; height: 36px; margin: -12px -12px 0 8px; padding: 0; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); color: var(--text); font-size: 24px; line-height: 1; }
@@ -162,6 +162,8 @@ input[type=number] { width: 100%; padding: 10px; border: 1px solid var(--border)
 input:disabled { opacity: .45; }
 .engine-checkbox { display: flex; align-items: center; gap: 8px; margin-top: 18px; font-size: 12px; }
 .engine-checkbox input { accent-color: var(--accent); }
+#engine-skill-slider { display: block; width: 100%; min-height: 28px; margin: 0; accent-color: var(--accent); }
+.skill-range-labels { display: flex; justify-content: space-between; gap: 12px; color: var(--muted); font-size: 11px; }
 .dialog-actions { display: flex; justify-content: space-between; gap: 12px; margin-top: 22px; }
 .promotion-options { display: flex; gap: 10px; margin-top: 24px; }
 .promotion-options button { flex: 1; min-width: 0; padding: 8px; border: 1px solid var(--light); border-radius: 8px; background: var(--dark); }

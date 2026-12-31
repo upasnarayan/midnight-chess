@@ -131,15 +131,20 @@
       <div id="engine-fields">
         <label class="field-label" for="opponent-engine">Chess engine</label>
         <select id="opponent-engine"><option value="stockfish">Stockfish</option><option value="lozza">Lozza · Experimental</option></select>
-        <label class="field-label" for="engine-preset">Difficulty</label>
+        <div id="stockfish-skill-controls">
+          <label class="field-label" for="engine-skill-slider">Skill level: <output id="engine-skill-value" for="engine-skill-slider">0</output></label>
+          <input id="engine-skill-slider" type="range" min="0" max="20" step="1" value="0" aria-label="Computer skill level">
+          <div class="skill-range-labels"><span>0 · Lowest</span><span>20 · Full strength</span></div>
+        </div>
+        <label class="field-label" for="engine-preset">Options</label>
         <select id="engine-preset"><option value="default" selected>Default</option><option value="advanced">Advanced · Stockfish options</option></select>
-        <p class="dialog-copy" id="default-description">Uses Stockfish's lowest supported rating target (1320 Elo). It can still be challenging.</p>
+        <p class="dialog-copy" id="default-description">Uses native Stockfish Skill Level with 600 ms per move. Level 0 can still be challenging. Levels are not guaranteed Elo ratings.</p>
         <div id="stockfish-options" hidden>
         <div class="engine-grid">
           <div><label class="field-label" for="engine-skill">Skill Level (0–20)</label><input id="engine-skill" type="number" min="0" max="20" step="1" value="0" required></div>
           <div><label class="field-label" for="engine-time">Search time (ms)</label><input id="engine-time" type="number" min="100" max="5000" step="1" value="600" required></div>
         </div>
-        <label class="engine-checkbox"><input id="engine-limit" type="checkbox" checked> UCI_LimitStrength</label>
+        <label class="engine-checkbox"><input id="engine-limit" type="checkbox"> Use Elo instead of skill level</label>
         <label class="field-label" for="engine-elo">UCI_Elo (1320–3190)</label><input id="engine-elo" type="number" min="1320" max="3190" step="1" value="1320" required disabled>
         <p class="dialog-copy">UCI_LimitStrength uses UCI_Elo instead of Skill Level. Elo targets are approximate. Even Skill Level 0 can be challenging. Search time is the per-move budget (100–5000 ms), not a rating.</p>
         </div>

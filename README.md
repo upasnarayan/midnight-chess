@@ -29,16 +29,20 @@ Every dialog has a top-right close button. Closing game setup, promotion, reset,
 
 ## Difficulty and move assistance
 
-Choose **New game → Chess engine**, then **Difficulty**. Stockfish is the initial engine; **Default** is initially selected in the new-game menu. Stockfish's default uses its lowest supported rating target, UCI_Elo 1320 with UCI_LimitStrength enabled, and a 600 ms per-move budget. It is not a custom beginner engine. Existing games retain their saved engine and settings; choosing Advanced restores their active settings in the form.
+Choose **New game → Chess engine**. Stockfish provides a native **Skill level 0–20** slider, starting at level 0, with a 600 ms per-move budget. Levels do not claim calibrated Elo ratings. **Default / Advanced** controls the additional options; Advanced initially uses Skill Level, with **Use Elo instead of skill level** unchecked. Checking it enables the precise Elo field and disables Skill Level. Existing games retain their actual saved engine and settings until you start a new game; Advanced retains their search-time and Elo field values.
 
 Select **Advanced · Stockfish options** to configure the engine directly:
 
 - **Skill Level:** Stockfish's native 0–20 setting.
-- **UCI_LimitStrength:** enable Stockfish's rating-target mode, which overrides Skill Level.
+- **Use Elo instead of skill level (UCI_LimitStrength):** enable Stockfish's rating-target mode, which overrides Skill Level.
 - **UCI_Elo:** the native rating target, 1320–3190 in this engine build; active only with UCI_LimitStrength.
 - **Search time (ms):** per-move search budget, 100–5000 milliseconds, independent of the strength setting.
 
 The old 1–100 scale is removed. Existing saves migrate to the same skill and search time they previously used. Even Skill Level 0 can be challenging, and Elo targets are approximate rather than guaranteed ratings. These are Stockfish's strength controls, not a bespoke beginner mode.
+
+The computer calculates in the background but waits for current move/flip
+animations before displaying its reply. Dialogs use 90% of available width
+(up to 600px) and smaller vertical margins; short dialogs remain content-sized.
 
 Select **Lozza · Experimental** to try the unmodified Lozza 12.0, 256-wide JavaScript engine. Its **Default** sends native depth 2 and a 600 ms limit. **Advanced · Lozza options** exposes depth 1–127 and search time 100–5000 ms, passed directly as UCI `go depth` and `movetime` limits. Search stops when either limit is reached. The shallow default is an experiment, not a calibrated beginner rating.
 
