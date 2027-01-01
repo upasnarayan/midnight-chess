@@ -55,12 +55,20 @@ export function restoreGame(data) {
   return { game, mode: data.mode, human: data.human, flipped: data.flipped, engineType, engineSettings: settings };
 }
 
-export function describeGame(game) {
+export function describeGame(game, { mode = 'local', human = 'w' } = {}) {
   const turn = game.turn() === 'w' ? 'White' : 'Black';
-  if (game.isCheckmate()) return { title: `${turn === 'White' ? 'Black' : 'White'} wins!`, detail: 'Checkmate.' };
-  if (game.isStalemate()) return { title: 'Draw by stalemate', detail: 'No legal moves, but the king is safe.' };
-  if (game.isThreefoldRepetition()) return { title: 'Draw by repetition', detail: 'The same position appeared three times.' };
-  if (game.isInsufficientMaterial()) return { title: 'Draw', detail: 'Not enough material for checkmate.' };
-  if (game.isDrawByFiftyMoves()) return { title: 'Draw · Fifty-move rule', detail: 'Fifty moves without a pawn move or capture.' };
-  return { title: `${turn} to move${game.isCheck() ? ' · Check!' : ''}`, detail: game.isCheck() ? `${turn} is in check.` : 'Select a piece to move.' };
+  if (game.isCheckmate()) {
+    const winner = game.turn() === 'w' ? 'b' : 'w';
+    const winnerName = winner === 'w' ? 'White' : 'Black';
+    return {
+      title: mode === 'computer' ? (winner === human ? 'You won!' : 'You lost!') : `${winnerName} wins!`,
+      detail: `Checkmate · ${winnerName} wins.`,
+      result: 'checkmate'
+    };
+  }
+  if (game.isStalemate()) return { title: 'Draw by stalemate', detail: 'No legal moves, but the king is safe.', result: 'draw' };
+  if (game.isThreefoldRepetition()) return { title: 'Draw by repetition', detail: 'The same position appeared three times.', result: 'draw' };
+  if (game.isInsufficientMaterial()) return { title: 'Draw · Insufficient material', detail: 'Not enough material for checkmate.', result: 'draw' };
+  if (game.isDrawByFiftyMoves()) return { title: 'Draw · Fifty-move rule', detail: 'Fifty moves without a pawn move or capture.', result: 'draw' };
+  return { title: `${turn} to move${game.isCheck() ? ' · Check!' : ''}`, detail: game.isCheck() ? `${turn} is in check.` : 'Select a piece to move.', result: null };
 }

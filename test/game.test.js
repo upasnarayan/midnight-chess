@@ -2,11 +2,29 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Chess, restoreGame, describeGame, latestMoves, animationPieces, undoAnimationFrames } from '../dist/game.js';
 
-test('checkmate is described with the winning side', () => {
-  const game = new Chess();
-  for (const move of ['f3', 'e5', 'g4', 'Qh4#']) game.move(move);
-  assert.equal(game.isCheckmate(), true);
-  assert.equal(describeGame(game).title, 'Black wins!');
+test('checkmate names the local winner and the result for either human color', () => {
+  for (const [moves, winner] of [
+    [['f3', 'e5', 'g4', 'Qh4#'], 'b'],
+    [['e4', 'e5', 'Bc4', 'Nc6', 'Qh5', 'Nf6', 'Qxf7#'], 'w']
+  ]) {
+    const game = new Chess();
+    for (const move of moves) game.move(move);
+    const winnerName = winner === 'w' ? 'White' : 'Black';
+    assert.equal(describeGame(game).title, `${winnerName} wins!`);
+    for (const human of ['w', 'b']) {
+      assert.deepEqual(describeGame(game, { mode: 'computer', human }), {
+        title: human === winner ? 'You won!' : 'You lost!',
+        detail: `Checkmate · ${winnerName} wins.`,
+        result: 'checkmate'
+      });
+    }
+    game.undo();
+    assert.equal(describeGame(game).result, null);
+    assert.match(describeGame(game).title, /to move/);
+    game.reset();
+    assert.equal(describeGame(game).result, null);
+    assert.equal(describeGame(game).title, 'White to move');
+  }
 });
 
 test('native engine settings persist and legacy difficulty saves migrate without changing strength', () => {
@@ -64,14 +82,27 @@ test('illegal saved moves and invalid settings are rejected', () => {
   ]) assert.throws(() => restoreGame(data));
 });
 
-test('stalemate, repetition, and insufficient material have distinct statuses', () => {
+test('every supported draw has a terminal result with its reason, clearing on repetition undo', () => {
   const stale = new Chess('7k/5Q2/6K1/8/8/8/8/8 b - - 0 1');
-  assert.equal(describeGame(stale).title, 'Draw by stalemate');
   const bare = new Chess('7k/8/6K1/8/8/8/8/8 w - - 0 1');
-  assert.match(describeGame(bare).detail, /material/);
+  const fifty = new Chess('7k/8/6K1/8/8/8/8/R7 w - - 100 51');
   const repeated = new Chess();
   for (const move of ['Nf3', 'Nf6', 'Ng1', 'Ng8', 'Nf3', 'Nf6', 'Ng1', 'Ng8']) repeated.move(move);
-  assert.equal(describeGame(repeated).title, 'Draw by repetition');
+  for (const [game, reason, explanation] of [
+    [stale, /stalemate/, /No legal moves/],
+    [bare, /Insufficient material/, /material/],
+    [fifty, /Fifty-move rule/, /pawn move or capture/],
+    [repeated, /repetition/, /three times/]
+  ]) {
+    for (const mode of ['local', 'computer']) {
+      const status = describeGame(game, { mode });
+      assert.equal(status.result, 'draw');
+      assert.match(status.title, reason);
+      assert.match(status.detail, explanation);
+    }
+  }
+  repeated.undo();
+  assert.equal(describeGame(repeated).result, null);
 });
 
 test('promotion offers all four options and castling moves both king and rook', () => {

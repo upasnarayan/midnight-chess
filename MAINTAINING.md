@@ -14,6 +14,12 @@ A responsive, dark-mode chess game with no accounts, ads, or backend.
 - Complete legal chess moves, including castling, en passant, and a choice of all four promotions.
   Promotion uses accessible piece-icon buttons in a 2x2 grid: Queen/Rook above Bishop/Knight.
 - Check, checkmate, stalemate, insufficient material, repetition, and fifty-move draw detection.
+- Finished games replace the turn status with a full-width, theme-aware result banner
+  inside the Game panel, without resizing the board. Computer games say **You won!**
+  or **You lost!**; local games name the winning side. Draws include their reason.
+  The same polite live region announces the result and explanation once.
+  Undo, a confirmed mistake rewind, or a new game restores the normal turn status
+  whenever play resumes.
 - Legal-move hints, last-move highlights, captured pieces, move history, undo, and board flipping.
 - Six color presets: Green, Blue, Purple, Rose, Amber, and Teal, plus a **Custom** theme with a native color picker and numeric Red/Green/Blue values (0–255). Choose **Theme** in the header to change the interface, board, and highlight palette immediately. The choice is saved separately from your game on this browser.
 - Animated piece movement (including castling and undo), with separate theme-aware trails for White's and Black's latest moves. Destination squares are outlined, and player labels show each move's origin and destination. Reduced-motion preferences disable animations.
