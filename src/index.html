@@ -55,7 +55,7 @@
       <aside class="sidebar" aria-label="Game controls and move history">
         <section class="card game-card">
           <div class="card-heading"><h1>Game</h1><span class="pill" id="mode-badge">VS COMPUTER</span></div>
-          <div class="turn-panel"><span class="turn-piece" id="turn-piece" aria-hidden="true">♙</span><div><strong id="status" role="status" aria-live="polite">White to move</strong><p id="status-detail">Select a piece to move.</p></div><span class="live-dot" id="turn-dot"></span></div>
+          <div class="turn-panel" id="turn-panel" role="status" aria-live="polite" aria-atomic="true"><span class="turn-piece" id="turn-piece" aria-hidden="true">♙</span><div><strong id="status">White to move</strong><p id="status-detail">Select a piece to move.</p></div><span class="live-dot" id="turn-dot" aria-hidden="true"></span></div>
           <button class="primary-button" id="new-game"><span aria-hidden="true">＋</span> New game <span aria-hidden="true">↗</span></button>
           <div class="secondary-actions"><button id="undo"><span aria-hidden="true">↶</span> Undo move</button><button id="flip"><span aria-hidden="true">⇅</span> Flip board</button></div>
           <button class="outline-button" id="engine-retry" hidden>Retry computer move</button>

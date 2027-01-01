@@ -304,13 +304,15 @@ function render() {
   renderHistory();
   renderPlayers();
   const shown = game;
-  const status = describeGame(shown);
+  const status = describeGame(shown, { mode, human });
   const last = game.history({ verbose: true }).at(-1);
-  const title = thinking ? 'Computer is thinking…' : mode === 'computer' && last && last.color !== human
+  const title = status.result ? status.title : thinking ? 'Computer is thinking…' : mode === 'computer' && last && last.color !== human
     ? `${colorName(last.color)} played ${last.san}. ${status.title}` : status.title;
+  $('turn-panel').classList.toggle('result-banner', Boolean(status.result));
   if ($('status').textContent !== title) $('status').textContent = title;
-  $('status-detail').textContent = thinking ? `${engineNames[engineType]} · ${engineSettings.time} ms per move` : status.detail;
-  $('turn-piece').textContent = shown.turn() === 'w' ? '♙' : '♟';
+  const detail = !status.result && thinking ? `${engineNames[engineType]} · ${engineSettings.time} ms per move` : status.detail;
+  if ($('status-detail').textContent !== detail) $('status-detail').textContent = detail;
+  $('turn-piece').textContent = status.result === 'draw' ? '=' : status.result ? '♚' : shown.turn() === 'w' ? '♙' : '♟';
   $('turn-dot').hidden = shown.isGameOver();
   $('mode-badge').textContent = mode === 'computer' ? 'VS COMPUTER' : 'LOCAL TWO-PLAYER';
   $('engine-retry').hidden = !computerFailed;
