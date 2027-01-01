@@ -23,7 +23,7 @@ for installation, requirements, and Android features.
 3. Select a piece and one of its highlighted destinations to move.
 
 When a pawn reaches the opposite end of the board, choose its new piece from
-the Queen/Rook and Bishop/Knight icon buttons.
+the Queen, Rook, Bishop, or Knight icon buttons.
 
 ## What you can do
 
